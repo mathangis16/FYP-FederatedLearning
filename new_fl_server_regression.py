@@ -2,51 +2,54 @@ import flwr as fl
 import pandas as pd
 import os
 
-#weighted average for regression metrics
+# -----------------------------
+# Weighted metric aggregation
+# -----------------------------
 def weighted_average(metrics):
-    total_examples= sum([num for num, _ in metrics])
-    avg_mae= sum([num * m["mae"]  for num, m in metrics]) / total_examples
-    avg_rmse= sum([num * m["rmse"] for num, m in metrics]) / total_examples
-    avg_r2= sum([num * m["r2"]   for num, m in metrics]) / total_examples
-    return {"mae": avg_mae, "rmse": avg_rmse, "r2": avg_r2}
+    total = sum([n for n, _ in metrics])
+    mae  = sum([n * m["mae"]  for n, m in metrics]) / total
+    rmse = sum([n * m["rmse"] for n, m in metrics]) / total
+    r2   = sum([n * m["r2"]   for n, m in metrics]) / total
+    return {"mae": mae, "rmse": rmse, "r2": r2}
 
-if __name__ == "__main__":
-    strategy= fl.server.strategy.FedAvg(
-        fraction_fit=1.0,
-        fraction_evaluate=1.0,
-        min_fit_clients=3,
-        min_evaluate_clients=3,
-        min_available_clients=3,
-        evaluate_metrics_aggregation_fn=weighted_average,
-    )
+# -----------------------------
+# Send round info ONLY to evaluate()
+# -----------------------------
+def evaluate_config(server_round: int):
+    return {"server_round": server_round, "num_rounds": 5}
 
-    #capture the History object
-    history= fl.server.start_server(
-        server_address="localhost:8080",
-        config=fl.server.ServerConfig(num_rounds=5),
-        strategy=strategy,
-    )
+strategy = fl.server.strategy.FedAvg(
+    fraction_fit=1.0,
+    fraction_evaluate=1.0,
+    min_fit_clients=3,
+    min_evaluate_clients=3,
+    min_available_clients=3,
+    evaluate_metrics_aggregation_fn=weighted_average,
+    on_evaluate_config_fn=evaluate_config,   # <---- THIS IS THE FIX
+)
 
-#save metrics to CSV
-import os, pandas as pd
+print("\n===== Starting Federated Learning =====")
 
+history = fl.server.start_server(
+    server_address="localhost:8080",
+    config=fl.server.ServerConfig(num_rounds=5),
+    strategy=strategy,
+)
+
+print("\n===== Federated Learning Complete =====")
+
+# Save metrics
 os.makedirs("results", exist_ok=True)
 
-metrics = history.metrics_distributed  #already has 'mae', 'rmse', 'r2'
-print("Found top-level metrics:", list(metrics.keys()))
-
-#build a results table
-rounds= [r for r, _ in metrics["mae"]]
-mae_vals= [v for _, v in metrics["mae"]]
-rmse_vals= [v for _, v in metrics["rmse"]]
-r2_vals= [v for _, v in metrics["r2"]]
-
-df_hist = pd.DataFrame({
-    "round": rounds,
-    "mae": mae_vals,
-    "rmse": rmse_vals,
-    "r2": r2_vals
+metrics = history.metrics_distributed
+df = pd.DataFrame({
+    "round": [r for r,_ in metrics["mae"]],
+    "mae":  [v for _, v in metrics["mae"]],
+    "rmse": [v for _, v in metrics["rmse"]],
+    "r2":   [v for _, v in metrics["r2"]],
 })
 
-df_hist.to_csv("results/fl_results.csv", index=False)
+df.to_csv("results/fl_results.csv", index=False)
 print("Saved: results/fl_results.csv")
+
+print("\n===== SERVER DONE =====")
