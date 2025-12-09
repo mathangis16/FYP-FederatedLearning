@@ -9,7 +9,7 @@ import numpy as np
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
-
+import joblib   # << NEW
 
 # =====================================================
 # 1. MLP MODEL
@@ -24,7 +24,6 @@ class MLPRegressor(nn.Module):
             nn.ReLU(),
             nn.Linear(32, 1),
         )
-
     def forward(self, x):
         return self.layers(x)
 
@@ -32,7 +31,7 @@ class MLPRegressor(nn.Module):
 # =====================================================
 # 2. PREPARE SME DATA
 # =====================================================
-def prepare_data(sme_file):
+def prepare_data(sme_file, sme_id):
     df = pd.read_csv(sme_file, parse_dates=["Date"])
     features = df.drop(columns=["Date", "Sales", "sales_up"])
     y = df["Sales"]
@@ -48,6 +47,9 @@ def prepare_data(sme_file):
     scaler = StandardScaler()
     X_train = scaler.fit_transform(X_train)
     X_test = scaler.transform(X_test)
+
+    # SAVE THE SCALER SO THAT PREDICTION CAN USE THE SAME SCALE
+    joblib.dump(scaler, f"scaler_sme{sme_id}.pkl")
 
     return (
         torch.tensor(X_train, dtype=torch.float32),
@@ -73,33 +75,26 @@ class SMEClient(fl.client.NumPyClient):
         self.criterion = nn.MSELoss()
         self.optimizer = optim.Adam(self.model.parameters(), lr=0.001)
 
-    # Encode PyTorch → NumPy
     def get_parameters(self, config=None):
         return [p.cpu().numpy().astype(np.float32) for p in self.model.state_dict().values()]
 
-    # Decode parameters → PyTorch
     def set_parameters(self, params):
         new_state_dict = {}
         for (name, _), p in zip(self.model.state_dict().items(), params):
             new_state_dict[name] = torch.tensor(p, dtype=torch.float32)
         self.model.load_state_dict(new_state_dict, strict=True)
 
-    # Local training
     def fit(self, params, config=None):
         self.set_parameters(params)
 
-        loader = DataLoader(
-            TensorDataset(self.X_train, self.y_train),
-            batch_size=32,
-            shuffle=True,
-        )
+        loader = DataLoader(TensorDataset(self.X_train, self.y_train),
+                            batch_size=32, shuffle=True)
 
         self.model.train()
         for Xb, yb in loader:
             Xb, yb = Xb.to(self.device), yb.to(self.device)
             pred = self.model(Xb)
             loss = self.criterion(pred, yb)
-
             self.optimizer.zero_grad()
             loss.backward()
             self.optimizer.step()
@@ -109,17 +104,13 @@ class SMEClient(fl.client.NumPyClient):
     def evaluate(self, parameters, config=None):
         self.set_parameters(parameters)
 
-        print(f"\n[SME {self.sme_id}] evaluate() received config:", config)
+        # SAVE FINAL MODEL
+        if config and config.get("server_round") == config.get("num_rounds"):
+            fname = f"federated_global_model_sme{self.sme_id}.pt"
+            torch.save(self.model.state_dict(), fname)
+            print(f"\n Saved final global model: {fname}\n")
 
-        # --- SAVE FINAL MODEL ---
-        if config is not None:
-            if "server_round" in config and "num_rounds" in config:
-                if config["server_round"] == config["num_rounds"]:
-                    fname = f"federated_global_model_sme{self.sme_id}.pt"
-                    torch.save(self.model.state_dict(), fname)
-                    print(f"\n🔥 Saved final global model: {fname}\n")
-
-        # Evaluation
+        # Evaluate
         self.model.eval()
         with torch.no_grad():
             preds = self.model(self.X_test).cpu().numpy().flatten()
@@ -132,7 +123,6 @@ class SMEClient(fl.client.NumPyClient):
         return float(mae), len(self.X_test), {"mae": mae, "rmse": rmse, "r2": r2}
 
 
-
 # =====================================================
 # 4. MAIN
 # =====================================================
@@ -143,7 +133,7 @@ if __name__ == "__main__":
 
     sme_file = f"data/sme_non-iid/sme_{args.sme}.csv"
 
-    X_train, X_test, y_train, y_test = prepare_data(sme_file)
+    X_train, X_test, y_train, y_test = prepare_data(sme_file, args.sme)
     model = MLPRegressor(input_dim=X_train.shape[1])
 
     fl.client.start_numpy_client(
