@@ -8,8 +8,6 @@ st.set_page_config(
 )
 
 def show_login():
-    import streamlit as st
-    from frontend.auth import SME_OPTIONS, login
 
     st.markdown(
         """
@@ -157,6 +155,14 @@ def show_login():
     st.markdown("<br>", unsafe_allow_html=True)
     st.caption("Federated inference • No raw data leaves the SME")
 
+# ---- App entry ----
+if not is_logged_in():
+    show_login()
+else:
+    # Send logged-in users straight to Home page
+    st.switch_page("pages/home.py")
+    
+'''
 def show_landing():
     # Minimal spacing for the main app pages
     st.markdown(
@@ -168,7 +174,7 @@ def show_landing():
         unsafe_allow_html=True
     )
 
-    st.title("Welcome")
+    st.title("Welcome!")
     st.write(f"You are signed in as **{st.session_state.get('sme_id')}**.")
 
     st.markdown("### Next actions")
@@ -194,3 +200,4 @@ if not is_logged_in():
     show_login()
 else:
     show_landing()
+'''

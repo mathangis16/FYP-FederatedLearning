@@ -1,0 +1,98 @@
+/* ===============================
+   GLOBAL THEME (Logged-in pages)
+   --bg-main: #F5F6F8
+   =============================== */
+
+:root{
+  --bg-main: #FFFFFF;
+  --bg-sidebar: #1F4B7A;
+  --bg-card: #FFFFFF;
+
+  --text-primary:#0F172A;
+  --text-secondary:#475569;
+  --text-sidebar:#EAF2FF;
+
+  --border-soft: rgba(15,23,42,0.08);
+  --shadow: 0 6px 18px rgba(15,23,42,0.06);
+}
+
+/* Main background */
+.stApp { background-color: var(--bg-main); }
+
+/* Keep top Streamlit header white (Deploy/menu area) */
+header[data-testid="stHeader"]{
+  background: #FFFFFF;
+  box-shadow: none;
+}
+
+/* Push content below Streamlit's top header (Deploy/menu bar) */
+[data-testid="stMainBlockContainer"]{
+  padding-top: 2.0rem !important;  /* try 3rem–4rem */
+}
+
+/* Reduce top padding */
+.block-container{
+  padding-top: 0.1rem;
+  max-width: 1200px;
+}
+
+/* Sidebar styling */
+[data-testid="stSidebar"]{
+  background-color: var(--bg-sidebar);
+  border-right: none;
+}
+[data-testid="stSidebar"] *{
+  color: var(--text-sidebar) !important;
+}
+
+/* Sidebar buttons */
+[data-testid="stSidebar"] .stButton button{
+  background: #FFFFFF !important;
+  color: #1F4B7A !important;
+  font-weight: 650 !important;
+  border-radius: 10px !important;
+  height: 40px !important;
+  border: none !important;
+}
+
+/* Subtitle spacing */
+.subtitle-tight{
+  margin-top: -6px;
+  margin-bottom: 0px;
+  color: var(--text-secondary);
+}
+
+/* Status pills */
+.pill{
+  display:inline-block;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-soft);
+  background: rgba(255,255,255,0.92);
+  font-size: 13px;
+  color: var(--text-primary);
+  margin-right: 8px;
+  margin-bottom: 8px;
+  box-shadow: 0 4px 14px rgba(15,23,42,0.04);
+}
+.pill b{ font-weight: 750; }
+
+/* Containers look like cards */
+div[data-testid="stVerticalBlockBorderWrapper"]{
+  border-radius: 16px;
+  border: 1px solid rgba(15,23,42,0.06);
+  box-shadow: var(--shadow);
+  background: var(--bg-card);
+}
+
+/* Top-right logout button (home page button) */
+.logout-wrap button{
+  background: #0F172A !important;
+  color: #FFFFFF !important;
+  border-radius: 12px !important;
+  height: 42px !important;
+  font-weight: 700 !important;
+  border: none !important;
+  margin-top: 500px !important;
+}
+.logout-wrap button:hover{ filter: brightness(0.95); }

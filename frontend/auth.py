@@ -24,13 +24,18 @@ def require_login():
         st.warning("Please log in to continue!")
         st.stop()
 
-def login_sidebar():
+def login_sidebar(show_session: bool = True, show_logout: bool = True):
     """
-    Shows a small sidebar login status + logout button
-    (call this near the top of each page AFTER require_login()).
+    Sidebar status + logout.
+    You can hide the session block if you're already showing logout elsewhere.
     """
     with st.sidebar:
-        st.markdown("### Session")
-        st.write(f"**SME:** {st.session_state.get('sme_id', '-')}")
-        if st.button("Log out"):
-            logout()
+        if show_session:
+            st.markdown("### Session")
+            st.write(f"**SME:** {st.session_state.get('sme_id', '-')}")
+            st.markdown("---")
+
+        if show_logout:
+            if st.button("Log out"):
+                logout()
+
