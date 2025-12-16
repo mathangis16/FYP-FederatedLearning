@@ -96,3 +96,42 @@ div[data-testid="stVerticalBlockBorderWrapper"]{
   margin-top: 500px !important;
 }
 .logout-wrap button:hover{ filter: brightness(0.95); }
+
+/* ----- Sidebar layout fix ----- */
+
+/* Brand block styling */
+.sidebar-brand {
+  position: absolute;
+  top: 24px;
+  left: 24px;
+  right: 24px;
+}
+
+.sidebar-title {
+  font-size: 22px;
+  font-weight: 800;
+  color: #FFFFFF;
+}
+
+.sidebar-subtitle {
+  font-size: 20px;
+  color: #C7D7F2;
+  margin-top: 4px;
+}
+
+/* Improve nav item spacing */
+[data-testid="stSidebarNav"] a {
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-weight: 500;
+}
+
+/* Active page */
+[data-testid="stSidebarNav"] a[aria-current="page"] {
+  background: rgba(255,255,255,0.14);
+  font-weight: 700;
+}
+
+[data-testid="stSidebarNav"] {
+  display: none;
+}

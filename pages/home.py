@@ -9,12 +9,12 @@ require_login()
 login_sidebar(show_session=True, show_logout=False)  # if you only want top-right logout, set show_logout=False
 
 ROOT = Path(__file__).resolve().parents[1]
-RESULTS_DIR = ROOT / "results"
+RESULTS_DIR = ROOT 
 DATA_DIR = ROOT / "data"
 RUN_LOG = RESULTS_DIR / "app_runs.csv"
 
 MODEL_PATH = RESULTS_DIR / "federated_global_model_sme1.pt"
-FEATURES_PATH = DATA_DIR / "sme_non-iid" / "feature_columns.csv"
+FEATURES_PATH = DATA_DIR / "sme" / "feature_columns.csv"
 
 def apply_theme():
     css_path = ROOT / "frontend" / "styles" / "theme.css"
@@ -36,7 +36,9 @@ def load_run_log():
 apply_theme()
 
 sme_id = st.session_state.get("sme_id", "Unknown")
-scaler_path = ROOT / f"scaler_{sme_id.lower()}.pkl"
+#scaler_path = ROOT / f"scaler_{sme_id.lower()}.pkl"
+scalar_sme= sme_id[-1]
+scaler_path = ROOT / f"scaler_sme{scalar_sme}.pkl"
 
 model_ok, model_ts = file_status(MODEL_PATH)
 feat_ok, feat_ts = file_status(FEATURES_PATH)
@@ -47,7 +49,7 @@ left, right = st.columns([4, 1])
 with left:
     st.markdown(f"## Welcome back! **{sme_id}**")
     st.markdown(
-        "<div class='subtitle-tight'>Upload sales data to generate forecasts using the federated global model.</div>",
+        "<div class='subtitle-tight'>Upload your sales data to generate forecasts using the federated global model!</div>",
         unsafe_allow_html=True
     )
 
@@ -78,7 +80,7 @@ with c1:
     with st.container(border=True):
         st.subheader("Upload & Predict")
         st.write("Upload a CSV and generate forecasts using the federated global model.")
-        if st.button("Go to Upload", use_container_width=True):
+        if st.button("Upload", use_container_width=True):
             st.switch_page("pages/upload_predict.py")
 
 with c2:
@@ -90,7 +92,7 @@ with c2:
 
 with c3:
     with st.container(border=True):
-        st.subheader("Central vs Federated")
+        st.subheader("Model Comparison")
         st.write("Compare centralized baseline against federated predictions & metrics.")
         if st.button("Compare Models", use_container_width=True):
             st.switch_page("pages/central_vs_federated.py")

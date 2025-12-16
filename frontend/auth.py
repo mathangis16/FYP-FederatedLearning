@@ -13,7 +13,9 @@ def logout():
     for k in ["sme_id", "logged_in"]:
         if k in st.session_state:
             del st.session_state[k]
-    st.rerun()
+
+    # Redirect to landing/login page
+    st.switch_page("app.py")
 
 def require_login():
     """
@@ -30,6 +32,26 @@ def login_sidebar(show_session: bool = True, show_logout: bool = True):
     You can hide the session block if you're already showing logout elsewhere.
     """
     with st.sidebar:
+        st.page_link("pages/home.py", label="🏠 Home")
+        st.page_link("pages/upload_predict.py", label="📤 Upload & Predict")
+        st.page_link("pages/dashboard.py", label="📊 Dashboard")
+        st.page_link("pages/central_vs_federated.py", label="⚖️ Model Comparison")
+
+    '''
+    with st.sidebar:
+        st.markdown(
+            """
+            <div class="sidebar-brand">
+                <div class="sidebar-title">Federated Forecasting</div>
+                <div class="sidebar-subtitle">SME Sales Platform</div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+    '''
+    '''
+    with st.sidebar:
+        
         if show_session:
             st.markdown("### Session")
             st.write(f"**SME:** {st.session_state.get('sme_id', '-')}")
@@ -38,4 +60,5 @@ def login_sidebar(show_session: bool = True, show_logout: bool = True):
         if show_logout:
             if st.button("Log out"):
                 logout()
-
+    '''
+    
