@@ -290,6 +290,18 @@ with st.container(border=True):
     # Attach predictions to output
     out = df.copy()
     out["PredictedSales_FL"] = preds
+    
+    # ---------- Save latest run for dashboard ----------
+    RESULTS_DIR = ROOT / "results"
+    RESULTS_DIR.mkdir(exist_ok=True)
+
+    latest_path = RESULTS_DIR / f"latest_predictions_{sme_id}.csv"
+    out.to_csv(latest_path, index=False)
+
+    # Optional: also save a slim file like your old results format
+    slim_path = RESULTS_DIR / f"latest_predictions_slim_{sme_id}.csv"
+    cols = [c for c in ["Date", "Store", "Sales", "PredictedSales_FL"] if c in out.columns]
+    out[cols].to_csv(slim_path, index=False)
 
     # Display + download
     st.write("Results:")

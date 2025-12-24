@@ -36,6 +36,10 @@ def login_sidebar(show_session: bool = True, show_logout: bool = True):
         st.page_link("pages/upload_predict.py", label="📤 Upload & Predict")
         st.page_link("pages/dashboard.py", label="📊 Dashboard")
         st.page_link("pages/central_vs_federated.py", label="⚖️ Model Comparison")
+        
+        # Optional: show who is logged in
+        sme_id = st.session_state.get("sme_id", "-")
+        st.caption(f"Signed in as **{sme_id}**")
 
     '''
     with st.sidebar:
