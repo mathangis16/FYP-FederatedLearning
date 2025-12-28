@@ -58,11 +58,18 @@ def compute_metrics(df: pd.DataFrame) -> dict:
 
     return metrics
 
-def kpi_card(col, label: str, value: str):
+def kpi_card(col, label, value):
     with col:
         with st.container(border=True):
-            st.caption(label)
-            st.markdown(f"### {value}")
+            st.markdown(
+                f"""
+                <div class="kpi-card">
+                    <div class="kpi-label">{label}</div>
+                    <div class="kpi-value">{value}</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
 
 # ----------------------------
 # Header row (consistent with your pages)
@@ -95,8 +102,8 @@ if not latest_path.exists():
         st.subheader("No predictions yet")
         st.write(
             "You haven’t generated forecasts for this SME session.\n\n"
-            "Go to **Upload & Predict** to upload a CSV and run inference. "
-            "Once completed, your metrics and charts will appear here."
+            "Go to **Upload & Predict** to upload a CSV and run inference! "
+            "Once completed, your metrics and charts will appear here :) "
         )
         st.page_link("pages/upload_predict.py", label="Go to Upload & Predict", use_container_width=True)
 
@@ -123,7 +130,7 @@ else:
     kpi_card(k3, "Pred median", f"{metrics.get('pred_median', float('nan')):.2f}" if "pred_median" in metrics else "—")
     kpi_card(k4, "# Stores", f"{metrics.get('stores','—')}")
 
-st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
+st.markdown("<div style='height: 20px;'></div>", unsafe_allow_html=True)
 
 # ----------------------------
 # Filters

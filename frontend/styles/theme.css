@@ -154,3 +154,15 @@ div[data-testid="stVerticalBlockBorderWrapper"]{
   color: var(--text-muted);
 }
 
+.kpi-label {
+  font-size: 18px;  /* MAE / RMSE label size */
+  font-weight: 400;
+  color: #6b7280;
+}
+
+.kpi-value {
+  font-size: 40px;  /* BIG number size */
+  font-weight: 650;
+  color: #111827;
+}
+
