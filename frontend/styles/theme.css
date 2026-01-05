@@ -161,8 +161,8 @@ div[data-testid="stVerticalBlockBorderWrapper"]{
 }
 
 .kpi-value {
-  font-size: 40px;  /* BIG number size */
-  font-weight: 650;
+  font-size: 35px;  /* BIG number size */
+  font-weight: 500;
   color: #111827;
 }
 
