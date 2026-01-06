@@ -10,6 +10,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import mean_absolute_error, r2_score, mean_squared_error
 import joblib   # << NEW
+import os
 
 # =====================================================
 # 1. MLP MODEL
@@ -124,24 +125,40 @@ class SMEClient(fl.client.NumPyClient):
     def evaluate(self, parameters, config=None):
         self.set_parameters(parameters)
 
-        # SAVE FINAL MODEL
-        if config and config.get("server_round") == config.get("num_rounds"):
+        # -----------------------------
+        # SAVE CHECKPOINT EVERY ROUND
+        # -----------------------------
+        server_round = -1
+        num_rounds = -1
+        if config is not None:
+            server_round = int(config.get("server_round", -1))
+            num_rounds = int(config.get("num_rounds", -1))
+
+        os.makedirs("checkpoints", exist_ok=True)
+        ckpt_path = f"checkpoints/global_round_{server_round}_sme{self.sme_id}.pt"
+        torch.save(self.model.state_dict(), ckpt_path)
+        print(f"[SME {self.sme_id}] Saved checkpoint: {ckpt_path}")
+
+        # -----------------------------
+        # OPTIONAL: ALSO SAVE FINAL MODEL
+        # -----------------------------
+        if server_round == num_rounds:
             fname = f"federated_global_model_sme{self.sme_id}.pt"
             torch.save(self.model.state_dict(), fname)
-            print(f"\n Saved final global model: {fname}\n")
+            print(f"\n[SME {self.sme_id}] Saved FINAL global model: {fname}\n")
 
+        # -----------------------------
         # Evaluate
+        # -----------------------------
         self.model.eval()
         with torch.no_grad():
             preds = self.model(self.X_test).cpu().numpy().flatten()
             y = self.y_test.cpu().numpy().flatten()
 
         mae = mean_absolute_error(y, preds)
-        #rmse = root_mean_squared_error(y, preds)
         rmse = mean_squared_error(y, preds, squared=False)
         r2 = r2_score(y, preds)
 
-        #return float(mae), len(self.X_test), {"mae": mae, "rmse": rmse, "r2": r2}
         metrics = {"mae": float(mae), "rmse": float(rmse), "r2": float(r2)}
         return float(mae), len(self.X_test), metrics
 

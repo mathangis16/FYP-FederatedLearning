@@ -66,7 +66,8 @@ print("Input dimension:", input_dim)
 # -----------------------------
 # Load Global Model
 # -----------------------------
-model_path = "federated_global_model_sme1.pt"
+#model_path = "federated_global_model_sme1.pt"
+model_path = "models/federated_best.pt"
 print("Loading model:", model_path)
 
 device = torch.device("cpu")

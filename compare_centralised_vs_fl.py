@@ -1,5 +1,5 @@
 import pandas as pd
-from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
+from sklearn.metrics import mean_absolute_error, r2_score, mean_squared_error
 import os
 
 # =========================
@@ -38,7 +38,7 @@ print(merged.head())
 def compute_metrics(y_true, y_pred):
     return {
         "MAE":  mean_absolute_error(y_true, y_pred),
-        "RMSE": root_mean_squared_error(y_true, y_pred),
+        "RMSE": mean_squared_error(y_true, y_pred, squared=False),
         "R2":   r2_score(y_true, y_pred),
     }
 
@@ -110,6 +110,12 @@ wide["MAE_diff"]  = (wide["MAE_Federated_MLP"]  - wide["MAE_Centralized_MLP"]).r
 wide["RMSE_diff"] = (wide["RMSE_Federated_MLP"] - wide["RMSE_Centralized_MLP"]).round(3)
 wide["R2_diff"]   = (wide["R2_Federated_MLP"]   - wide["R2_Centralized_MLP"]).round(3)
 
+# Percentage change in MAE (relative to centralized)
+wide["MAE_pct_change"] = (
+    (wide["MAE_Federated_MLP"] - wide["MAE_Centralized_MLP"])
+    / wide["MAE_Centralized_MLP"] * 100
+).round(2)
+
 # Optional: a 'winner' column for each metric
 def winner_mae(row):
     return "Federated" if row["MAE_diff"] < 0 else "Centralized"
@@ -127,12 +133,12 @@ print("\n=== Per-store comparison (one row per store) ===")
 print(
     wide_sorted[
         [
-            "MAE_Centralized_MLP", "MAE_Federated_MLP", "MAE_diff",
+            "MAE_Centralized_MLP", "MAE_Federated_MLP", "MAE_diff", "MAE_pct_change",
             "RMSE_Centralized_MLP", "RMSE_Federated_MLP", "RMSE_diff",
             "R2_Centralized_MLP", "R2_Federated_MLP", "R2_diff",
             "Best_MAE", "Best_R2",
         ]
-    ].head(20)   # show first 20 for readability
+    ].head(20)
 )
 
 # =========================
@@ -143,5 +149,5 @@ df_metrics.to_csv("results/metrics_central_vs_fl_long.csv", index=False)
 wide_sorted.to_csv("results/metrics_central_vs_fl_store_summary.csv")
 
 print("\nSaved:")
-print("  results/metrics_central_vs_fl_long.csv          (rows = Store, Model)")
-print("  results/metrics_central_vs_fl_store_summary.csv (one row per store, with diffs)")
+print("results/metrics_central_vs_fl_long.csv (rows = Store, Model)")
+print("results/metrics_central_vs_fl_store_summary.csv (one row per store, with diffs)")
