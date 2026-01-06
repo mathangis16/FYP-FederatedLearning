@@ -8,7 +8,7 @@ import pandas as pd
 import numpy as np
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
-from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
+from sklearn.metrics import mean_absolute_error, r2_score, mean_squared_error
 import joblib   # << NEW
 
 # =====================================================
@@ -43,13 +43,20 @@ def prepare_data(sme_file, sme_id):
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, shuffle=False, test_size=0.2
     )
-
+    '''
     scaler = StandardScaler()
     X_train = scaler.fit_transform(X_train)
     X_test = scaler.transform(X_test)
 
     # SAVE THE SCALER SO THAT PREDICTION CAN USE THE SAME SCALE
-    joblib.dump(scaler, f"scaler_sme{sme_id}.pkl")
+    joblib.dump(scaler, f"scaler_sme{sme_id}.pkl")'''
+    
+    #global scalar
+    scaler = joblib.load("data/sme/scaler_global.pkl")
+    print(f"[SME {sme_id}] Using GLOBAL scaler with n_features={scaler.mean_.shape[0]}")
+
+    X_train = scaler.transform(X_train)
+    X_test = scaler.transform(X_test)
 
     return (
         torch.tensor(X_train, dtype=torch.float32),
@@ -90,6 +97,7 @@ class SMEClient(fl.client.NumPyClient):
         loader = DataLoader(TensorDataset(self.X_train, self.y_train),
                             batch_size=32, shuffle=True)
 
+        '''
         self.model.train()
         for Xb, yb in loader:
             Xb, yb = Xb.to(self.device), yb.to(self.device)
@@ -97,7 +105,19 @@ class SMEClient(fl.client.NumPyClient):
             loss = self.criterion(pred, yb)
             self.optimizer.zero_grad()
             loss.backward()
-            self.optimizer.step()
+            self.optimizer.step()'''
+        
+        local_epochs = 1  #start with 2
+
+        self.model.train()
+        for _ in range(local_epochs):
+            for Xb, yb in loader:
+                Xb, yb = Xb.to(self.device), yb.to(self.device)
+                pred = self.model(Xb)
+                loss = self.criterion(pred, yb)
+                self.optimizer.zero_grad()
+                loss.backward()
+                self.optimizer.step()
 
         return self.get_parameters(), len(self.X_train), {}
 
@@ -117,11 +137,13 @@ class SMEClient(fl.client.NumPyClient):
             y = self.y_test.cpu().numpy().flatten()
 
         mae = mean_absolute_error(y, preds)
-        rmse = root_mean_squared_error(y, preds)
+        #rmse = root_mean_squared_error(y, preds)
+        rmse = mean_squared_error(y, preds, squared=False)
         r2 = r2_score(y, preds)
 
-        return float(mae), len(self.X_test), {"mae": mae, "rmse": rmse, "r2": r2}
-
+        #return float(mae), len(self.X_test), {"mae": mae, "rmse": rmse, "r2": r2}
+        metrics = {"mae": float(mae), "rmse": float(rmse), "r2": float(r2)}
+        return float(mae), len(self.X_test), metrics
 
 # =====================================================
 # 4. MAIN

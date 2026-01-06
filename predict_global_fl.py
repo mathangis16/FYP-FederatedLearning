@@ -45,8 +45,18 @@ X_all = X_all.fillna(0)
 # -----------------------------
 # 🔥 LOAD SME1 SCALER
 # -----------------------------
+'''
 print("Loading SME1 scaler...")
 scaler = joblib.load("scaler_sme1.pkl")
+
+X_scaled = scaler.transform(X_all)
+
+input_dim = X_scaled.shape[1]
+print("Input dimension:", input_dim)'''
+
+# load global scalar 
+import joblib
+scaler = joblib.load("data/sme/scaler_global.pkl")
 
 X_scaled = scaler.transform(X_all)
 
