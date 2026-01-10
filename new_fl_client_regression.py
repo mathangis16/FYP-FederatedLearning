@@ -9,12 +9,12 @@ import numpy as np
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import mean_absolute_error, r2_score, mean_squared_error
-import joblib   # << NEW
+import joblib 
 import os
 
-# =====================================================
-# 1. MLP MODEL
-# =====================================================
+#MLP model
+#input= feature vector after one-hot encoding and scaling
+#output= one number= predicted sales
 class MLPRegressor(nn.Module):
     def __init__(self, input_dim):
         super().__init__()
@@ -28,20 +28,18 @@ class MLPRegressor(nn.Module):
     def forward(self, x):
         return self.layers(x)
 
-
-# =====================================================
-# 2. PREPARE SME DATA
-# =====================================================
+#prepare SME data
 def prepare_data(sme_file, sme_id):
-    df = pd.read_csv(sme_file, parse_dates=["Date"])
-    features = df.drop(columns=["Date", "Sales", "sales_up"])
-    y = df["Sales"]
+    df= pd.read_csv(sme_file, parse_dates=["Date"])
+    features= df.drop(columns=["Date", "Sales", "sales_up"])
+    y= df["Sales"]
 
-    all_cols = pd.read_csv("data/sme/feature_columns.csv")["col"].tolist()
-    X = pd.get_dummies(features, drop_first=True).reindex(columns=all_cols, fill_value=0)
-    X = X.fillna(0)
-
-    X_train, X_test, y_train, y_test = train_test_split(
+    all_cols= pd.read_csv("data/sme/feature_columns.csv")["col"].tolist()
+    #reindex to ensure same columns across SMEs
+    X= pd.get_dummies(features, drop_first=True).reindex(columns=all_cols, fill_value=0)
+    X= X.fillna(0)
+    #shuffle=False to maintain chronological order
+    X_train, X_test, y_train, y_test= train_test_split(
         X, y, shuffle=False, test_size=0.2
     )
     '''
@@ -49,15 +47,15 @@ def prepare_data(sme_file, sme_id):
     X_train = scaler.fit_transform(X_train)
     X_test = scaler.transform(X_test)
 
-    # SAVE THE SCALER SO THAT PREDICTION CAN USE THE SAME SCALE
+    #SAVE THE SCALER SO THAT PREDICTION CAN USE THE SAME SCALE
     joblib.dump(scaler, f"scaler_sme{sme_id}.pkl")'''
     
     #global scalar
-    scaler = joblib.load("data/sme/scaler_global.pkl")
+    scaler= joblib.load("data/sme/scaler_global.pkl")
     print(f"[SME {sme_id}] Using GLOBAL scaler with n_features={scaler.mean_.shape[0]}")
 
-    X_train = scaler.transform(X_train)
-    X_test = scaler.transform(X_test)
+    X_train= scaler.transform(X_train)
+    X_test= scaler.transform(X_test)
 
     return (
         torch.tensor(X_train, dtype=torch.float32),
@@ -66,32 +64,32 @@ def prepare_data(sme_file, sme_id):
         torch.tensor(y_test.values, dtype=torch.float32).view(-1, 1),
     )
 
-
-# =====================================================
-# 3. FEDERATED CLIENT
-# =====================================================
+#federated client
 class SMEClient(fl.client.NumPyClient):
     def __init__(self, model, X_train, X_test, y_train, y_test, sme_id):
-        self.model = model
-        self.X_train, self.X_test = X_train, X_test
-        self.y_train, self.y_test = y_train, y_test
-        self.sme_id = sme_id
+        self.model= model
+        self.X_train, self.X_test= X_train, X_test
+        self.y_train, self.y_test= y_train, y_test
+        self.sme_id= sme_id
 
-        self.device = torch.device("cpu")
+        self.device= torch.device("cpu")
         self.model.to(self.device)
-
-        self.criterion = nn.MSELoss()
-        self.optimizer = optim.Adam(self.model.parameters(), lr=0.001)
+        #MSE loss is typical for regression training
+        self.criterion= nn.MSELoss()
+        #Adam optimizer with lr=0.001
+        self.optimizer= optim.Adam(self.model.parameters(), lr=0.001)
 
     def get_parameters(self, config=None):
         return [p.cpu().numpy().astype(np.float32) for p in self.model.state_dict().values()]
 
+    #receives the gloabl weights from server and loads into local model
     def set_parameters(self, params):
-        new_state_dict = {}
+        new_state_dict= {}
         for (name, _), p in zip(self.model.state_dict().items(), params):
-            new_state_dict[name] = torch.tensor(p, dtype=torch.float32)
+            new_state_dict[name]= torch.tensor(p, dtype=torch.float32)
         self.model.load_state_dict(new_state_dict, strict=True)
 
+    #local training
     def fit(self, params, config=None):
         self.set_parameters(params)
 
@@ -107,15 +105,16 @@ class SMEClient(fl.client.NumPyClient):
             self.optimizer.zero_grad()
             loss.backward()
             self.optimizer.step()'''
-        
-        local_epochs = 1  #start with 2
+            
+        #more stable under non-iid data
+        local_epochs= 1 
 
         self.model.train()
         for _ in range(local_epochs):
             for Xb, yb in loader:
-                Xb, yb = Xb.to(self.device), yb.to(self.device)
-                pred = self.model(Xb)
-                loss = self.criterion(pred, yb)
+                Xb, yb= Xb.to(self.device), yb.to(self.device)
+                pred= self.model(Xb)
+                loss= self.criterion(pred, yb)
                 self.optimizer.zero_grad()
                 loss.backward()
                 self.optimizer.step()
@@ -125,55 +124,47 @@ class SMEClient(fl.client.NumPyClient):
     def evaluate(self, parameters, config=None):
         self.set_parameters(parameters)
 
-        # -----------------------------
-        # SAVE CHECKPOINT EVERY ROUND
-        # -----------------------------
-        server_round = -1
-        num_rounds = -1
+        #save checkpoint evert round
+        server_round= -1
+        num_rounds= -1
         if config is not None:
-            server_round = int(config.get("server_round", -1))
-            num_rounds = int(config.get("num_rounds", -1))
+            server_round= int(config.get("server_round", -1))
+            num_rounds= int(config.get("num_rounds", -1))
 
         os.makedirs("checkpoints", exist_ok=True)
-        ckpt_path = f"checkpoints/global_round_{server_round}_sme{self.sme_id}.pt"
+        ckpt_path= f"checkpoints/global_round_{server_round}_sme{self.sme_id}.pt"
         torch.save(self.model.state_dict(), ckpt_path)
         print(f"[SME {self.sme_id}] Saved checkpoint: {ckpt_path}")
 
-        # -----------------------------
-        # OPTIONAL: ALSO SAVE FINAL MODEL
-        # -----------------------------
+        #also saving final model
         if server_round == num_rounds:
-            fname = f"federated_global_model_sme{self.sme_id}.pt"
+            fname= f"federated_global_model_sme{self.sme_id}.pt"
             torch.save(self.model.state_dict(), fname)
             print(f"\n[SME {self.sme_id}] Saved FINAL global model: {fname}\n")
 
-        # -----------------------------
-        # Evaluate
-        # -----------------------------
+        #evaluate
         self.model.eval()
         with torch.no_grad():
-            preds = self.model(self.X_test).cpu().numpy().flatten()
-            y = self.y_test.cpu().numpy().flatten()
+            preds= self.model(self.X_test).cpu().numpy().flatten()
+            y= self.y_test.cpu().numpy().flatten()
 
-        mae = mean_absolute_error(y, preds)
-        rmse = mean_squared_error(y, preds, squared=False)
-        r2 = r2_score(y, preds)
+        mae= mean_absolute_error(y, preds)
+        rmse= mean_squared_error(y, preds, squared=False)
+        r2= r2_score(y, preds)
 
-        metrics = {"mae": float(mae), "rmse": float(rmse), "r2": float(r2)}
+        metrics= {"mae": float(mae), "rmse": float(rmse), "r2": float(r2)}
         return float(mae), len(self.X_test), metrics
 
-# =====================================================
-# 4. MAIN
-# =====================================================
+#main
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
+    parser= argparse.ArgumentParser()
     parser.add_argument("--sme", type=int, required=True)
-    args = parser.parse_args()
+    args= parser.parse_args()
 
-    sme_file = f"data/sme_non-iid/sme_{args.sme}.csv"
+    sme_file= f"data/sme_non-iid/sme_{args.sme}.csv"
 
-    X_train, X_test, y_train, y_test = prepare_data(sme_file, args.sme)
-    model = MLPRegressor(input_dim=X_train.shape[1])
+    X_train, X_test, y_train, y_test= prepare_data(sme_file, args.sme)
+    model= MLPRegressor(input_dim=X_train.shape[1])
 
     fl.client.start_numpy_client(
         server_address="localhost:8080",
