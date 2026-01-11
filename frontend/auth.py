@@ -31,10 +31,11 @@ def login_sidebar(show_session: bool = True, show_logout: bool = True):
     Sidebar status + logout.
     """
     with st.sidebar:
-        st.page_link("pages/home.py", label="🏠 Home")
-        st.page_link("pages/upload_predict.py", label="📤 Upload & Predict")
-        st.page_link("pages/dashboard.py", label="📊 Dashboard")
-        st.page_link("pages/central_vs_federated.py", label="⚖️ Model Comparison")
+        st.page_link("pages/home.py", label="Home")
+        st.page_link("pages/upload_predict.py", label="Upload & Predict")
+        st.page_link("pages/dashboard.py", label="Dashboard")
+        #st.page_link("pages/central_vs_federated.py", label="Model Comparison")
+        st.page_link("pages/compare_local_vs_federated.py", label="Model Comparison")
         
         #showing who is logged in
         sme_id = st.session_state.get("sme_id", "-")
