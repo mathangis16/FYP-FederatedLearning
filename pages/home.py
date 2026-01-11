@@ -64,9 +64,9 @@ st.divider()
 #status strip
 st.markdown(
     f"""
-    <span class="pill">Model: <b>{"Loaded!" if model_ok else "Missing"}</b> · {model_ts}</span>
-    <span class="pill">Features: <b>{"Loaded!" if feat_ok else "Missing"}</b> · {feat_ts}</span>
-    <span class="pill">Scaler: <b>{"Loaded!" if sc_ok else "Missing"}</b> · {sc_ts}</span>
+    <span class="pill">Model: <b>{"✅" if model_ok else "Missing"}</b> · {model_ts}</span>
+    <span class="pill">Features: <b>{"✅" if feat_ok else "Missing"}</b> · {feat_ts}</span>
+    <span class="pill">Scaler: <b>{"✅" if sc_ok else "Missing"}</b> · {sc_ts}</span>
     """,
     unsafe_allow_html=True
 )
@@ -95,7 +95,8 @@ with c3:
         st.subheader("Model Comparison")
         st.write("Compare centralized baseline against federated predictions & metrics.")
         if st.button("Compare Models", use_container_width=True):
-            st.switch_page("pages/central_vs_federated.py")
+            #st.switch_page("pages/central_vs_federated.py")
+            st.switch_page("pages/compare_local_vs_federated.py")
 
 st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
 

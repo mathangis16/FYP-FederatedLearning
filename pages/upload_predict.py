@@ -130,7 +130,7 @@ with c1:
     st.markdown("<div class='status-title'> Federated Model:</div>", unsafe_allow_html=True)
     if MODEL_PATH.exists():
         st.markdown(
-            f"<div class='status-value'>Found! {nice_file_info(MODEL_PATH)}</div>",
+            f"<div class='status-value'>✅ {nice_file_info(MODEL_PATH)}</div>",
             unsafe_allow_html=True
         )
     else:
