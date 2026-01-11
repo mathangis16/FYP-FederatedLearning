@@ -4,21 +4,25 @@ import torch
 import torch.nn as nn
 import joblib
 
-# --------- Paths (adjust if your structure is slightly different) ---------
-DATA_DIR = Path("data")
-RESULTS_DIR = Path("results")
-MODELS_DIR = Path("models")  # you can also keep scalers here if you want
+#paths
+DATA_DIR= Path("data")
+RESULTS_DIR= Path("results")
+MODELS_DIR= Path("models") 
 
-# Feature columns file (one shared schema for all SMEs)
-FEATURE_COLS_PATH = DATA_DIR / "sme" / "feature_columns.csv"
+#feature columns file (one shared schema for all SMEs)
+FEATURE_COLS_PATH= DATA_DIR / "sme" / "feature_columns.csv"
 
+#global FL model (best-performing federated checkpoint)
+GLOBAL_MODEL_PATH= Path("models") / "federated_best.pt"
+
+#global scaler used by all SMEs
+GLOBAL_SCALER_PATH= Path("data") / "sme" / "scaler_global.pkl"
+
+'''
 # Global FL model (copy of federated_global_model_sme1.pt)
-GLOBAL_MODEL_PATH = "federated_global_model_sme1.pt"
-# or, if you renamed it:
-# GLOBAL_MODEL_PATH = RESULTS_DIR / "federated_global_model.pt"
+GLOBAL_MODEL_PATH= "federated_global_model_sme1.pt"
 
 # Where your scaler_sme*.pkl live.
-# If they are in the project root, change this to Path(".")
 SCALER_DIR = Path(".")   # or Path("models") if you move them there
 
 # Map SME IDs to scaler filenames
@@ -27,13 +31,13 @@ SCALER_MAP = {
     "SME_2": "scaler_sme2.pkl",
     "SME_3": "scaler_sme3.pkl",
     "SME_4": "scaler_sme4.pkl",
-}
+}'''
 
-# --------- Model definition (same as training MLP) ---------
+#MLP model definition
 class MLPRegressor(nn.Module):
     def __init__(self, input_dim: int):
         super().__init__()
-        self.net = nn.Sequential(
+        self.net= nn.Sequential(
             nn.Linear(input_dim, 64),
             nn.ReLU(),
             nn.Linear(64, 32),
@@ -44,23 +48,20 @@ class MLPRegressor(nn.Module):
     def forward(self, x):
         return self.net(x)
 
-
-# --------- Loaders used by the app ---------
+#loaders used by the app
 def load_feature_columns() -> list[str]:
-    """Load the shared feature column order used during training."""
-    df = pd.read_csv(FEATURE_COLS_PATH)
-    # Expect a single column named "feature"
+    """Load the shared feature column order used during training"""
+    df= pd.read_csv(FEATURE_COLS_PATH)
+    #expect a single column named "feature"
     if "feature" in df.columns:
         return df["feature"].tolist()
-    # Fallback: use first column if name differs
+    #fallback: use first column if name differs
     return df.iloc[:, 0].tolist()
-
 
 def load_fl_model(feature_cols: list[str]) -> nn.Module:
     """
-    Load the federated global model.
-
-    Same model is used regardless of SME, because FL produced a shared global model.
+    Load the federated global model
+    Same model is used regardless of SME, because FL produced a shared global model
     """
     model = MLPRegressor(input_dim=len(feature_cols))
     state_dict = torch.load(GLOBAL_MODEL_PATH, map_location="cpu")
@@ -68,7 +69,7 @@ def load_fl_model(feature_cols: list[str]) -> nn.Module:
     model.eval()
     return model
 
-
+'''
 def load_scaler(sme_id: str):
     """
     Load the correct scaler for a given SME.
@@ -90,42 +91,50 @@ def load_scaler(sme_id: str):
             f"Make sure {scaler_filename} is located in {SCALER_DIR}."
         )
 
-    return joblib.load(scaler_path)
+    return joblib.load(scaler_path)'''
 
+def load_scaler():
+    """
+    Load the global scaler used by all SMEs
+    This scaler was fitted on train-like data across all SMEs
+    and must be used consistently for federated inference
+    """
+    scaler_path= GLOBAL_SCALER_PATH
+
+    if not scaler_path.exists():
+        raise FileNotFoundError(
+            f"Global scaler not found at '{scaler_path}'. "
+            "Ensure scaler_global.pkl exists and paths are correct."
+        )
+    return joblib.load(scaler_path)
 
 def load_predictions():
     """
-    Load centralized and FL predictions that you already generated
-    (for dashboards / comparison pages).
+    Load centralized and FL predictions already generated
+    (for dashboards / comparison pages)
     """
-    central = pd.read_csv(
+    central= pd.read_csv(
         RESULTS_DIR / "predicted_sales_centralized.csv", parse_dates=["Date"]
     )
-    fl = pd.read_csv(
+    fl= pd.read_csv(
         RESULTS_DIR / "predicted_sales_FL.csv", parse_dates=["Date"]
     )
     return central, fl
 
-
 def load_store_summary_metrics():
     """
-    Load per-store metrics comparing centralized vs FL models.
-
-    Expected file: results/metrics_central_vs_fl_store_summary.csv
+    Load per-store metrics comparing centralized vs FL models
     """
-    path = RESULTS_DIR / "metrics_central_vs_fl_store_summary.csv"
+    path= RESULTS_DIR / "metrics_central_vs_fl_store_summary.csv"
     if not path.exists():
         return pd.DataFrame()
     return pd.read_csv(path)
 
-
 def load_fl_training_results():
     """
-    Load FL training curves over rounds.
-
-    Expected file: results/fl_results.csv
+    Load FL training curves over rounds
     """
-    path = RESULTS_DIR / "fl_results.csv"
+    path= RESULTS_DIR / "fl_results.csv"
     if not path.exists():
         return pd.DataFrame()
     return pd.read_csv(path)

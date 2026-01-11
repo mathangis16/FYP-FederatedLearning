@@ -2,60 +2,55 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 from pathlib import Path
-
 from frontend.auth import require_login, logout, login_sidebar
+import matplotlib.pyplot as plt
 
-# ----------------------------
-# Setup + Auth
-# ----------------------------
-st.set_page_config(page_title="Dashboard", page_icon="📊", layout="wide")
+#setup + auth
+st.set_page_config(page_title="Dashboard", layout="wide")
 require_login()
 login_sidebar(show_session=True, show_logout=False)
 
-ROOT = Path(__file__).resolve().parents[1]
-RESULTS_DIR = ROOT / "results"
+ROOT= Path(__file__).resolve().parents[1]
+RESULTS_DIR= ROOT / "results"
 
 def apply_theme():
-    css_path = ROOT / "frontend" / "styles" / "theme.css"
+    css_path= ROOT / "frontend" / "styles" / "theme.css"
     if css_path.exists():
         st.markdown(f"<style>{css_path.read_text()}</style>", unsafe_allow_html=True)
 
 apply_theme()
 
-# ----------------------------
-# Helpers
-# ----------------------------
+#helpers
 def compute_metrics(df: pd.DataFrame) -> dict:
-    metrics = {"rows": len(df)}
+    metrics= {"rows": len(df)}
 
-    # Pred stats
+    #pred stats
     if "PredictedSales_FL" in df.columns:
-        pred = pd.to_numeric(df["PredictedSales_FL"], errors="coerce")
-        metrics["pred_mean"] = float(pred.mean())
-        metrics["pred_median"] = float(pred.median())
+        pred= pd.to_numeric(df["PredictedSales_FL"], errors="coerce")
+        metrics["pred_mean"]= float(pred.mean())
+        metrics["pred_median"]= float(pred.median())
 
-    # Actual vs Pred metrics
+    #actual vs pred metrics
     if "Sales" in df.columns and "PredictedSales_FL" in df.columns:
-        y = pd.to_numeric(df["Sales"], errors="coerce")
-        yhat = pd.to_numeric(df["PredictedSales_FL"], errors="coerce")
-        mask = y.notna() & yhat.notna()
-        y, yhat = y[mask], yhat[mask]
+        y= pd.to_numeric(df["Sales"], errors="coerce")
+        yhat= pd.to_numeric(df["PredictedSales_FL"], errors="coerce")
+        mask= y.notna() & yhat.notna()
+        y, yhat= y[mask], yhat[mask]
 
         if len(y) > 0:
-            err = y - yhat
-            metrics["mae"] = float(err.abs().mean())
-            metrics["rmse"] = float(np.sqrt((err ** 2).mean()))
+            err= y - yhat
+            metrics["mae"]= float(err.abs().mean())
+            metrics["rmse"]= float(np.sqrt((err ** 2).mean()))
 
-            ss_res = float(((y - yhat) ** 2).sum())
-            ss_tot = float(((y - y.mean()) ** 2).sum())
-            metrics["r2"] = float(1 - ss_res / ss_tot) if ss_tot != 0 else float("nan")
+            ss_res= float(((y - yhat) ** 2).sum())
+            ss_tot= float(((y - y.mean()) ** 2).sum())
+            metrics["r2"]= float(1 - ss_res / ss_tot) if ss_tot != 0 else float("nan")
         else:
-            metrics["mae"] = metrics["rmse"] = metrics["r2"] = float("nan")
+            metrics["mae"]= metrics["rmse"] = metrics["r2"] = float("nan")
 
-    # Store info
+    #store info
     if "Store" in df.columns:
-        metrics["stores"] = int(pd.to_numeric(df["Store"], errors="coerce").nunique())
-
+        metrics["stores"]= int(pd.to_numeric(df["Store"], errors="coerce").nunique())
     return metrics
 
 def kpi_card(col, label, value):
@@ -71,12 +66,10 @@ def kpi_card(col, label, value):
                 unsafe_allow_html=True,
             )
 
-# ----------------------------
-# Header row (consistent with your pages)
-# ----------------------------
-sme_id = st.session_state.get("sme_id", "Unknown")
+#header row 
+sme_id= st.session_state.get("sme_id", "Unknown")
 
-left, right = st.columns([5, 1])
+left, right= st.columns([5, 1])
 with left:
     st.markdown("## Dashboard")
     st.markdown(
@@ -91,13 +84,11 @@ with right:
 
 st.divider()
 
-# ----------------------------
-# Load SME latest predictions
-# ----------------------------
-latest_path = RESULTS_DIR / f"latest_predictions_{sme_id}.csv"
+#load SME latest predictions
+latest_path= RESULTS_DIR / f"latest_predictions_{sme_id}.csv"
 
 if not latest_path.exists():
-    # -------- State A: No run yet --------
+    #state A: No run yet
     with st.container(border=True):
         st.subheader("No predictions yet")
         st.write(
@@ -109,15 +100,13 @@ if not latest_path.exists():
 
     st.stop()
 
-# -------- State B: Run exists --------
-df = pd.read_csv(latest_path)
+#state B: Run exists
+df= pd.read_csv(latest_path)
 
-# ----------------------------
-# KPI row
-# ----------------------------
-metrics = compute_metrics(df)
+#KPI row
+metrics= compute_metrics(df)
 
-k1, k2, k3, k4 = st.columns(4)
+k1, k2, k3, k4= st.columns(4)
 
 if "mae" in metrics:
     kpi_card(k1, "MAE", f"{metrics['mae']:.2f}" if pd.notna(metrics["mae"]) else "—")
@@ -132,58 +121,53 @@ else:
 
 st.markdown("<div style='height: 20px;'></div>", unsafe_allow_html=True)
 
-# ----------------------------
-# Filters
-# ----------------------------
+#filters
 with st.container(border=True):
     st.subheader("Filters")
 
-    c1, c2, c3 = st.columns([2, 2, 2])
+    c1, c2, c3= st.columns([2, 2, 2])
 
-    # Store filter
-    store_choice = None
+    #store filter
+    store_choice= None
     if "Store" in df.columns:
-        stores = sorted(pd.to_numeric(df["Store"], errors="coerce").dropna().unique().astype(int).tolist())
+        stores= sorted(pd.to_numeric(df["Store"], errors="coerce").dropna().unique().astype(int).tolist())
         with c1:
-            store_choice = st.selectbox("Store", options=["All"] + stores, index=0)
+            store_choice= st.selectbox("Store", options=["All"] + stores, index=0)
     else:
         with c1:
             st.info("No Store column found in this file.")
 
-    # Smoothing toggle
+    #smoothing toggle
     with c2:
-        smooth = st.toggle("Smooth (7-day MA)", value=True)
+        smooth= st.toggle("Smooth (7-day MA)", value=True)
 
-    # Date range if Date exists
+    #date range if date exists
     with c3:
-        date_range = None
+        date_range= None
         if "Date" in df.columns:
-            tmp_dates = pd.to_datetime(df["Date"], errors="coerce")
+            tmp_dates= pd.to_datetime(df["Date"], errors="coerce")
             if tmp_dates.notna().any():
-                dmin, dmax = tmp_dates.min().date(), tmp_dates.max().date()
-                date_range = st.date_input("Date range", value=(dmin, dmax))
+                dmin, dmax= tmp_dates.min().date(), tmp_dates.max().date()
+                date_range= st.date_input("Date range", value=(dmin, dmax))
         else:
             st.caption("Date filter unavailable (no Date column).")
 
-# Apply filters
-tmp = df.copy()
+#apply filters
+tmp= df.copy()
 
 if "Date" in tmp.columns:
-    tmp["Date"] = pd.to_datetime(tmp["Date"], errors="coerce")
-    tmp = tmp.dropna(subset=["Date"]).sort_values("Date")
+    tmp["Date"]= pd.to_datetime(tmp["Date"], errors="coerce")
+    tmp= tmp.dropna(subset=["Date"]).sort_values("Date")
 
 if store_choice is not None and store_choice != "All" and "Store" in tmp.columns:
-    tmp["Store"] = pd.to_numeric(tmp["Store"], errors="coerce")
-    tmp = tmp[tmp["Store"] == int(store_choice)]
+    tmp["Store"]= pd.to_numeric(tmp["Store"], errors="coerce")
+    tmp= tmp[tmp["Store"] == int(store_choice)]
 
 if "Date" in tmp.columns and date_range and len(date_range) == 2:
-    start, end = pd.to_datetime(date_range[0]), pd.to_datetime(date_range[1])
-    tmp = tmp[(tmp["Date"] >= start) & (tmp["Date"] <= end)]
+    start, end= pd.to_datetime(date_range[0]), pd.to_datetime(date_range[1])
+    tmp= tmp[(tmp["Date"] >= start) & (tmp["Date"] <= end)]
 
-# ----------------------------
-# Main chart: Sales vs Predicted over time
-# ----------------------------
-import matplotlib.pyplot as plt
+#main chart: Sales vs Predicted over time
 
 with st.container(border=True):
     st.subheader("Sales vs Federated Prediction")
@@ -191,7 +175,7 @@ with st.container(border=True):
     if "Date" not in tmp.columns:
         st.info("No Date column found — cannot plot time series.")
     else:
-        plot_cols = []
+        plot_cols= []
         if "Sales" in tmp.columns:
             plot_cols.append("Sales")
         if "PredictedSales_FL" in tmp.columns:
@@ -200,12 +184,12 @@ with st.container(border=True):
         if not plot_cols:
             st.info("No plot columns found (expected Sales and/or PredictedSales_FL).")
         else:
-            chart_df = tmp[["Date"] + plot_cols].set_index("Date")
+            chart_df= tmp[["Date"] + plot_cols].set_index("Date")
 
             if smooth:
-                chart_df = chart_df.rolling(7, min_periods=1).mean()
+                chart_df= chart_df.rolling(7, min_periods=1).mean()
 
-            fig, ax = plt.subplots()
+            fig, ax= plt.subplots()
             for col in chart_df.columns:
                 ax.plot(chart_df.index, chart_df[col], label=col)
 
@@ -214,27 +198,25 @@ with st.container(border=True):
             ax.legend()
             st.pyplot(fig, clear_figure=True)
 
-# ---------- Error Distribution (if Sales exists) ----------
+#error Distribution (if Sales exists)
 if "Sales" in tmp.columns and "PredictedSales_FL" in tmp.columns:
     with st.container(border=True):
         st.subheader("Error distribution (Actual − Predicted)")
 
-        y = pd.to_numeric(tmp["Sales"], errors="coerce")
-        yhat = pd.to_numeric(tmp["PredictedSales_FL"], errors="coerce")
-        err = (y - yhat).dropna()
+        y= pd.to_numeric(tmp["Sales"], errors="coerce")
+        yhat= pd.to_numeric(tmp["PredictedSales_FL"], errors="coerce")
+        err= (y - yhat).dropna()
 
         if err.empty:
             st.info("Not enough valid rows to compute error distribution.")
         else:
-            fig, ax = plt.subplots()
+            fig, ax= plt.subplots()
             ax.hist(err, bins=30)
             ax.set_xlabel("Error")
             ax.set_ylabel("Count")
             st.pyplot(fig, clear_figure=True)
 
-# ----------------------------
-# Preview + Download
-# ----------------------------
+#preview + download
 with st.container(border=True):
     st.subheader("Preview")
     st.dataframe(tmp.head(100), use_container_width=True, hide_index=True)

@@ -14,7 +14,7 @@ def logout():
         if k in st.session_state:
             del st.session_state[k]
 
-    # Redirect to landing/login page
+    #redirect to landing/login page
     st.switch_page("app.py")
 
 def require_login():
@@ -29,7 +29,6 @@ def require_login():
 def login_sidebar(show_session: bool = True, show_logout: bool = True):
     """
     Sidebar status + logout.
-    You can hide the session block if you're already showing logout elsewhere.
     """
     with st.sidebar:
         st.page_link("pages/home.py", label="🏠 Home")
@@ -37,7 +36,7 @@ def login_sidebar(show_session: bool = True, show_logout: bool = True):
         st.page_link("pages/dashboard.py", label="📊 Dashboard")
         st.page_link("pages/central_vs_federated.py", label="⚖️ Model Comparison")
         
-        # Optional: show who is logged in
+        #showing who is logged in
         sme_id = st.session_state.get("sme_id", "-")
         st.caption(f"Signed in as **{sme_id}**")
 
