@@ -128,8 +128,10 @@ with left:
         unsafe_allow_html=True,
     )
 with right:
+    st.markdown("<div class='topbar-btn'>", unsafe_allow_html=True)
     if st.button("Logout", use_container_width=True):
         logout()
+    st.markdown("</div>", unsafe_allow_html=True)
 
 st.divider()
 
