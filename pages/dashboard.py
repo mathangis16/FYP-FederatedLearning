@@ -21,6 +21,45 @@ def apply_theme():
 apply_theme()
 
 #helpers
+def aggregate_daily(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Convert row-level (Date, Store, Sales, PredictedSales_FL) into
+    one row per day by summing across stores.
+    Returns columns: Date, Sales, PredictedSales_FL, Error (if Sales exists)
+    """
+    out= df.copy()
+
+    #parse date
+    out["Date"]= pd.to_datetime(out["Date"], errors="coerce")
+    out= out.dropna(subset=["Date"])
+
+    #make an explicit Day column (safe for groupby)
+    out["Day"]= out["Date"].dt.floor("D")
+
+    #numeric conversion
+    if "Sales" in out.columns:
+        out["Sales"]= pd.to_numeric(out["Sales"], errors="coerce")
+    if "PredictedSales_FL" in out.columns:
+        out["PredictedSales_FL"]= pd.to_numeric(out["PredictedSales_FL"], errors="coerce")
+
+    agg_map= {}
+    if "Sales" in out.columns:
+        agg_map["Sales"]= "sum"
+    if "PredictedSales_FL" in out.columns:
+        agg_map["PredictedSales_FL"]= "sum"
+
+    daily= (
+        out.groupby("Day", as_index=False)
+           .agg(agg_map)
+           .rename(columns={"Day": "Date"})
+           .sort_values("Date")
+    )
+
+    if "Sales" in daily.columns and "PredictedSales_FL" in daily.columns:
+        daily["Error"]= daily["Sales"] - daily["PredictedSales_FL"]
+
+    return daily
+
 def compute_metrics(df: pd.DataFrame) -> dict:
     metrics= {"rows": len(df)}
 
@@ -168,53 +207,91 @@ if "Date" in tmp.columns and date_range and len(date_range) == 2:
     tmp= tmp[(tmp["Date"] >= start) & (tmp["Date"] <= end)]
 
 #main chart: Sales vs Predicted over time
-
 with st.container(border=True):
-    st.subheader("Sales vs Federated Prediction")
+    st.subheader("Sales vs Federated Prediction (Daily total)")
 
     if "Date" not in tmp.columns:
         st.info("No Date column found — cannot plot time series.")
+    elif "PredictedSales_FL" not in tmp.columns:
+        st.info("No PredictedSales_FL column found — cannot plot time series.")
     else:
-        plot_cols= []
-        if "Sales" in tmp.columns:
-            plot_cols.append("Sales")
-        if "PredictedSales_FL" in tmp.columns:
-            plot_cols.append("PredictedSales_FL")
+        daily= aggregate_daily(tmp)
 
-        if not plot_cols:
-            st.info("No plot columns found (expected Sales and/or PredictedSales_FL).")
+        if daily.empty:
+            st.info("No valid rows after aggregation.")
         else:
-            chart_df= tmp[["Date"] + plot_cols].set_index("Date")
+            plot_df= daily.set_index("Date")
 
             if smooth:
-                chart_df= chart_df.rolling(7, min_periods=1).mean()
+                plot_df= plot_df.rolling(7, min_periods=1).mean()
 
             fig, ax= plt.subplots()
-            for col in chart_df.columns:
-                ax.plot(chart_df.index, chart_df[col], label=col)
+
+            if "Sales" in plot_df.columns:
+                ax.plot(plot_df.index, plot_df["Sales"], label="Actual (daily total)")
+
+            ax.plot(plot_df.index, plot_df["PredictedSales_FL"], label="Predicted (daily total)")
 
             ax.set_xlabel("Date")
-            ax.set_ylabel("Value")
+            ax.set_ylabel("Total Sales")
             ax.legend()
             st.pyplot(fig, clear_figure=True)
 
-#error Distribution (if Sales exists)
-if "Sales" in tmp.columns and "PredictedSales_FL" in tmp.columns:
-    with st.container(border=True):
-        st.subheader("Error distribution (Actual − Predicted)")
+#actual vs predicted scatter plot
+with st.container(border=True):
+    st.subheader("Actual vs Predicted (Scatter, daily totals)")
 
-        y= pd.to_numeric(tmp["Sales"], errors="coerce")
-        yhat= pd.to_numeric(tmp["PredictedSales_FL"], errors="coerce")
-        err= (y - yhat).dropna()
+    if "Date" in tmp.columns and "Sales" in tmp.columns and "PredictedSales_FL" in tmp.columns:
+        daily= aggregate_daily(tmp)
 
-        if err.empty:
+        if daily.empty:
+            st.info("No valid rows for scatter plot.")
+        else:
+            daily= daily.dropna(subset=["Sales", "PredictedSales_FL"])
+
+            if daily.empty:
+                st.info("Not enough valid rows for scatter plot.")
+            else:
+                x= daily["Sales"].to_numpy()
+                y= daily["PredictedSales_FL"].to_numpy()
+
+                fig, ax= plt.subplots()
+                ax.scatter(x, y, alpha=0.6)
+
+                #y=x reference line
+                mn= float(np.nanmin([x.min(), y.min()]))
+                mx= float(np.nanmax([x.max(), y.max()]))
+                ax.plot([mn, mx], [mn, mx], linestyle="--", label="Perfect prediction (y=x)")
+
+                ax.set_xlabel("Actual Sales (daily total)")
+                ax.set_ylabel("Predicted Sales (daily total)")
+                ax.legend()
+                st.pyplot(fig, clear_figure=True)
+    else:
+        st.info("Need Sales + PredictedSales_FL + Date columns to show scatter plot.")
+
+#error distribution (if Sales exists)
+with st.container(border=True):
+    st.subheader("Error distribution (Daily total error = Actual − Predicted)")
+
+    if "Date" in tmp.columns and "Sales" in tmp.columns and "PredictedSales_FL" in tmp.columns:
+        daily= aggregate_daily(tmp)
+
+        if "Error" not in daily.columns or daily.empty:
             st.info("Not enough valid rows to compute error distribution.")
         else:
-            fig, ax= plt.subplots()
-            ax.hist(err, bins=30)
-            ax.set_xlabel("Error")
-            ax.set_ylabel("Count")
-            st.pyplot(fig, clear_figure=True)
+            err= pd.to_numeric(daily["Error"], errors="coerce").dropna()
+
+            if err.empty:
+                st.info("Not enough valid rows to compute error distribution.")
+            else:
+                fig, ax= plt.subplots()
+                ax.hist(err, bins=30)
+                ax.set_xlabel("Daily Error (Actual − Predicted)")
+                ax.set_ylabel("Count")
+                st.pyplot(fig, clear_figure=True)
+    else:
+        st.info("Need Sales + PredictedSales_FL + Date columns for error histogram.")
 
 #preview + download
 with st.container(border=True):
