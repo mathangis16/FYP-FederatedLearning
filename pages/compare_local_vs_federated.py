@@ -60,6 +60,130 @@ def kpi_card(col, label: str, value: str):
 def to_datetime_series(s):
     return pd.to_datetime(s, errors="coerce")
 
+#plot helpers
+def make_daily(df: pd.DataFrame,
+               date_col="Date",
+               actual_col="Sales",
+               fl_col="PredictedSales_FL",
+               local_col="PredictedSales_Local") -> pd.DataFrame:
+    out= df.copy()
+    out[date_col]= pd.to_datetime(out[date_col], errors="coerce")
+    out= out.dropna(subset=[date_col]).sort_values(date_col)
+
+    for c in [actual_col, fl_col, local_col]:
+        if c in out.columns:
+            out[c]= pd.to_numeric(out[c], errors="coerce")
+
+    agg= {actual_col: "sum", fl_col: "sum", local_col: "sum"}
+
+    #group by calendar day (date only)
+    daily= out.groupby(out[date_col].dt.date).agg(agg).reset_index()
+
+    #the first column might be called date_col or 0 or something else — normalize it
+    first_col= daily.columns[0]
+    daily= daily.rename(columns={first_col: "Date"})
+
+    daily["Date"]= pd.to_datetime(daily["Date"])
+    daily= daily.sort_values("Date")
+    return daily
+
+def plot_compare_timeseries(daily: pd.DataFrame,
+                            split_date: pd.Timestamp,
+                            smooth=True,
+                            ma_window=7,
+                            show_full=False,
+                            max_points=1200):
+    d= daily.copy().sort_values("Date")
+
+    if not show_full:
+        d= d[d["Date"] >= split_date].copy()
+
+    plot_df= d.set_index("Date")[["Sales", "PredictedSales_FL", "PredictedSales_Local"]].copy()
+
+    if smooth:
+        plot_df= plot_df.rolling(ma_window, min_periods=1).mean()
+
+    if len(plot_df) > max_points:
+        step= int(np.ceil(len(plot_df) / max_points))
+        plot_df= plot_df.iloc[::step]
+
+    fig, ax= plt.subplots()
+    ax.plot(plot_df.index, plot_df["Sales"], label="Actual")
+    ax.plot(plot_df.index, plot_df["PredictedSales_FL"], label="Federated")
+    ax.plot(plot_df.index, plot_df["PredictedSales_Local"], label="Local")
+
+    if show_full:
+        ax.axvline(split_date, linestyle="--")
+
+    ax.set_xlabel("Date")
+    ax.set_ylabel("Sales (daily total)")
+    title= "Actual vs Federated vs Local"
+    title += " (MA7)" if smooth else " (raw daily)"
+    title += " — FULL" if show_full else " — TEST window"
+    ax.set_title(title)
+    ax.legend()
+    return fig
+
+def plot_actual_vs_pred_scatter(y_true: np.ndarray,
+                                y_fl: np.ndarray,
+                                y_local: np.ndarray,
+                                title="Actual vs Predicted (Test window)"):
+    mask= np.isfinite(y_true) & np.isfinite(y_fl) & np.isfinite(y_local)
+    y= y_true[mask]
+    fl= y_fl[mask]
+    lc= y_local[mask]
+    if len(y) == 0:
+        fig, ax= plt.subplots()
+        ax.set_title("No valid points for scatter")
+        return fig
+
+    lo= float(np.min([y.min(), fl.min(), lc.min()]))
+    hi= float(np.max([y.max(), fl.max(), lc.max()]))
+
+    fig, ax= plt.subplots()
+    ax.scatter(y, fl, s=10, alpha=0.35, label="Federated")
+    ax.scatter(y, lc, s=10, alpha=0.35, label="Local")
+    ax.plot([lo, hi], [lo, hi], linestyle="--", label="Perfect (y=x)")
+    ax.set_xlabel("Actual Sales")
+    ax.set_ylabel("Predicted Sales")
+    ax.set_title(title)
+    ax.legend()
+    return fig
+
+def plot_abs_error_boxplot(y_true: np.ndarray, y_fl: np.ndarray, y_local: np.ndarray):
+    mask= np.isfinite(y_true) & np.isfinite(y_fl) & np.isfinite(y_local)
+    y= y_true[mask]
+    fl= y_fl[mask]
+    lc= y_local[mask]
+    err_fl= np.abs(y - fl)
+    err_lc= np.abs(y - lc)
+
+    fig, ax= plt.subplots()
+    ax.boxplot([err_fl, err_lc], labels=["Federated", "Local"], showfliers=False)
+    ax.set_title("Absolute error (Test window) — boxplot (outliers hidden)")
+    ax.set_ylabel("|Error|")
+    return fig
+
+def plot_abs_error_hist_zoom(y_true: np.ndarray, y_fl: np.ndarray, y_local: np.ndarray, bins=50, clip_q=0.98):
+    mask= np.isfinite(y_true) & np.isfinite(y_fl) & np.isfinite(y_local)
+    y= y_true[mask]
+    fl= y_fl[mask]
+    lc= y_local[mask]
+    err_fl= np.abs(y - fl)
+    err_lc= np.abs(y - lc)
+
+    all_err= np.concatenate([err_fl, err_lc])
+    xmax= float(np.quantile(all_err, clip_q)) if len(all_err) else 1.0
+
+    fig, ax= plt.subplots()
+    ax.hist(err_fl, bins=bins, alpha=0.6, label="Federated", range=(0, xmax))
+    ax.hist(err_lc, bins=bins, alpha=0.6, label="Local", range=(0, xmax))
+    ax.set_title(f"Absolute error distribution (Test) — zoom to {int(clip_q*100)}th percentile")
+    ax.set_xlabel("|Error|")
+    ax.set_ylabel("Count")
+    ax.legend()
+    return fig
+
 #local baseline model (MLP)
 class LocalMLPRegressor(nn.Module):
     def __init__(self, input_dim: int):
@@ -81,7 +205,6 @@ def time_split(X: np.ndarray, y: np.ndarray, test_ratio: float = 0.2):
     return X[:split], X[split:], y[:split], y[split:]
 
 def standardize_train_only(X_train: np.ndarray, X_test: np.ndarray):
-    #simple manual scaler to avoid importing sklearn here
     mu= X_train.mean(axis=0)
     sigma= X_train.std(axis=0)
     sigma[sigma == 0] = 1.0
@@ -114,13 +237,13 @@ def train_local_mlp(X_train: np.ndarray, y_train: np.ndarray, X_test: np.ndarray
 
     model.eval()
     with torch.no_grad():
-        preds = model(X_test_t).cpu().numpy().flatten()
+        preds= model(X_test_t).cpu().numpy().flatten()
     return preds
 
 #header
-sme_id = st.session_state.get("sme_id", "Unknown")
+sme_id= st.session_state.get("sme_id", "Unknown")
 
-left, right = st.columns([5, 1])
+left, right= st.columns([5, 1])
 with left:
     st.markdown("## Local vs Federated (on uploaded data)")
     st.markdown(
@@ -150,33 +273,33 @@ with st.container(border=True):
         )
         st.stop()
 
-df = pd.read_csv(latest_path)
+df= pd.read_csv(latest_path)
 
 #validate required columns
-required_for_eval= {"PredictedSales_FL", "Sales"}  #sales needed to compute metrics
+required_for_eval= {"PredictedSales_FL", "Sales"}
 missing= [c for c in required_for_eval if c not in df.columns]
-
 if missing:
     st.warning(
         "This uploaded file cannot be evaluated because it is missing:\n"
         + "\n".join([f"- {m}" for m in missing])
-        + "\n\nIf this is a FUTURE forecast file (no Sales), that's OK! but then comparison metrics are not possible."
+        + "\n\nIf this is a future forecast file (no Sales), that's OK! but then comparison metrics are not possible."
     )
     st.stop()
 
-#handle Date
+#handle date
+has_date= False
 if "Date" in df.columns:
-    df["Date"] = to_datetime_series(df["Date"])
+    df["Date"]= to_datetime_series(df["Date"])
+    has_date= df["Date"].notna().any()
 
 #build features for local training
-#we must NOT use PredictedSales_FL and Sales as features
 drop_cols= [c for c in ["Sales", "PredictedSales_FL"] if c in df.columns]
 if "Date" in df.columns:
-    drop_cols.append("Date")  #we don't feed raw Date unless date features is engineered in training
+    drop_cols.append("Date")
 
 X_df= df.drop(columns=drop_cols, errors="ignore").copy()
 
-#convert non-numeric columns using one-hot (local baseline needs numeric)
+#one-hot encode non-numeric
 X_df= pd.get_dummies(X_df, drop_first=True)
 X_df= X_df.fillna(0)
 
@@ -191,14 +314,20 @@ X_all= X_all[valid_mask]
 y_all= y_all[valid_mask]
 yhat_fl_all= yhat_fl_all[valid_mask]
 
+#aligned date series (for split_date calculation)
+if has_date:
+    date_all= df.loc[valid_mask, "Date"].reset_index(drop=True)
+else:
+    date_all= pd.Series(range(len(y_all)), name="Index")
+
 if len(y_all) < 50:
     st.warning("Not enough valid rows after cleaning to train a local model reliably (need ~50+)!")
     st.stop()
 
-#time split 
+#time split
 X_train, X_test, y_train, y_test= time_split(X_all, y_all, test_ratio=0.2)
 
-#standardize using train only (local baseline)
+#standardize using train only
 X_train_s, X_test_s= standardize_train_only(X_train, X_test)
 
 #train local baseline
@@ -223,8 +352,7 @@ with st.spinner("Training local model..."):
 
 #get aligned test part for FL preds
 n_train= len(y_train)
-yhat_fl_test= yhat_fl_all[n_train:]  #same time split index
-y_test= y_test  #already correct
+yhat_fl_test= yhat_fl_all[n_train:]
 
 #metrics
 m_local= compute_metrics(y_test, yhat_local_test)
@@ -232,14 +360,14 @@ m_fl= compute_metrics(y_test, yhat_fl_test)
 
 #KPI row
 st.markdown("### Comparison on TEST window (last 20% of uploaded rows)")
-k1, k2, k3, k4 = st.columns(4)
+k1, k2, k3, k4= st.columns(4)
 kpi_card(k1, "Test rows", f"{m_fl['n']:,}")
 kpi_card(k2, "Federated MAE", f"{m_fl['mae']:.2f}")
 kpi_card(k3, "Local MAE", f"{m_local['mae']:.2f}")
 gap= ((m_fl["mae"] - m_local["mae"]) / m_local["mae"]) * 100 if np.isfinite(m_local["mae"]) and m_local["mae"] != 0 else np.nan
 kpi_card(k4, "MAE gap (FL vs Local)", f"{gap:.1f}%" if np.isfinite(gap) else "—")
 
-k5, k6, k7, k8 = st.columns(4)
+k5, k6, k7, k8= st.columns(4)
 kpi_card(k5, "Federated RMSE", f"{m_fl['rmse']:.2f}")
 kpi_card(k6, "Local RMSE", f"{m_local['rmse']:.2f}")
 kpi_card(k7, "Federated R²", f"{m_fl['r2']:.3f}")
@@ -247,76 +375,88 @@ kpi_card(k8, "Local R²", f"{m_local['r2']:.3f}")
 
 st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
 
-#build comparison dataframe for plots
-#create synthetic time index for plotting if Date missing
-if "Date" in df.columns and df["Date"].notna().any():
-    date_series= df.loc[valid_mask, "Date"].reset_index(drop=True)
-else:
-    date_series= pd.Series(range(len(y_all)), name="Index")
-
+#build comparison dataframe (test-level)
 cmp= pd.DataFrame({
-    "t": date_series,
+    "Date": date_all,
     "Sales": y_all,
-    "Predicted_FL": yhat_fl_all,
+    "PredictedSales_FL": yhat_fl_all
 })
 
-#add local only for test window
-cmp["Predicted_Local"]= np.nan
-cmp.loc[n_train:, "Predicted_Local"]= yhat_local_test
+cmp["PredictedSales_Local"]= np.nan
+cmp.loc[n_train:, "PredictedSales_Local"]= yhat_local_test
+
+#only test window for scatter/error plots
+test_df= cmp.iloc[n_train:].copy()
+y_test_series= test_df["Sales"].to_numpy(dtype=float)
+yhat_fl_series= test_df["PredictedSales_FL"].to_numpy(dtype=float)
+yhat_local_series= test_df["PredictedSales_Local"].to_numpy(dtype=float)
 
 #tabs
-tab1, tab2, tab3 = st.tabs(["Time series", "Error distribution", "Data"])
+tab1, tab2, tab3= st.tabs(["Time series", "Diagnostics", "Data / Export"])
 
+#TAB 1: Time series (clean daily plot)
 with tab1:
     with st.container(border=True):
-        st.subheader("Actual vs predictions (test window highlighted)")
+        st.subheader("Time series (daily total)")
 
-        show_ma= st.checkbox("Smooth (7-point moving average)", value=True)
+        if not has_date:
+            st.info("No usable Date column found, so daily aggregation/time series is not available.")
+        else:
+            smooth= st.checkbox("Smooth (7-day moving average)", value=True)
+            show_full= st.checkbox("Show full timeline (train + test)", value=False)
 
-        plot_df= cmp.copy()
-        plot_df= plot_df.dropna(subset=["Sales", "Predicted_FL"])
-        plot_df= plot_df.sort_values("t")
+            #build daily aggregated dataframe
+            daily= make_daily(
+                cmp.dropna(subset=["Sales", "PredictedSales_FL"]),
+                date_col="Date",
+                actual_col="Sales",
+                fl_col="PredictedSales_FL",
+                local_col="PredictedSales_Local"
+            )
 
-        #mark train/test split
-        split_t= plot_df["t"].iloc[n_train] if n_train < len(plot_df) else plot_df["t"].iloc[-1]
+            #split date = first date in test window (based on original time split)
+            split_date= pd.to_datetime(date_all.iloc[n_train])
 
-        #rolling average
-        if show_ma:
-            for col in ["Sales", "Predicted_FL", "Predicted_Local"]:
-                if col in plot_df.columns:
-                    plot_df[col]= pd.to_numeric(plot_df[col], errors="coerce").rolling(7, min_periods=1).mean()
+            fig= plot_compare_timeseries(
+                daily=daily,
+                split_date=split_date,
+                smooth=smooth,
+                ma_window=7,
+                show_full=show_full
+            )
+            st.pyplot(fig, clear_figure=True)
 
-        fig, ax = plt.subplots()
-        ax.plot(plot_df["t"], plot_df["Sales"], label="Actual")
-        ax.plot(plot_df["t"], plot_df["Predicted_FL"], label="Federated")
-        ax.plot(plot_df["t"], plot_df["Predicted_Local"], label="Local (test only)")
-        ax.axvline(split_t, linestyle="--")
-        ax.set_xlabel("Date" if "Date" in df.columns else "Row index")
-        ax.set_ylabel("Sales")
-        ax.legend()
-        st.pyplot(fig, clear_figure=True)
-
+#TAB 2: Diagnostics (scatter + better error plots)
 with tab2:
     with st.container(border=True):
-        st.subheader("Absolute error distribution (test window)")
-
-        err_fl= np.abs(y_test - yhat_fl_test)
-        err_local= np.abs(y_test - yhat_local_test)
-
-        fig, ax= plt.subplots()
-        ax.hist(err_fl[np.isfinite(err_fl)], bins=40, alpha=0.6, label="Federated")
-        ax.hist(err_local[np.isfinite(err_local)], bins=40, alpha=0.6, label="Local")
-        ax.set_xlabel("|Error|")
-        ax.set_ylabel("Count")
-        ax.legend()
+        st.subheader("Scatter: Actual vs Predicted (Test window)")
+        fig= plot_actual_vs_pred_scatter(
+            y_true=y_test_series,
+            y_fl=yhat_fl_series,
+            y_local=yhat_local_series,
+            title="Actual vs Predicted — Test window"
+        )
         st.pyplot(fig, clear_figure=True)
 
+    with st.container(border=True):
+        st.subheader("Errors: summary + distribution (Test window)")
+
+        cA, cB= st.columns(2)
+        with cA:
+            fig= plot_abs_error_boxplot(y_test_series, yhat_fl_series, yhat_local_series)
+            st.pyplot(fig, clear_figure=True)
+
+        with cB:
+            fig= plot_abs_error_hist_zoom(y_test_series, yhat_fl_series, yhat_local_series, bins=50, clip_q=0.98)
+            st.pyplot(fig, clear_figure=True)
+
+#TAB 3: Export table
 with tab3:
     with st.container(border=True):
         st.subheader("Export comparison table")
 
         export_df= cmp.copy()
-        export_df= export_df.rename(columns={"t": "DateOrIndex"})
+        export_df= export_df.rename(columns={"Date": "DateOrIndex"})
         csv_bytes= export_df.to_csv(index=False).encode("utf-8")
 
         st.download_button(
@@ -327,7 +467,7 @@ with tab3:
             use_container_width=True,
         )
 
-        st.caption("Preview:")
+        st.caption("Preview (last 50 rows):")
         st.dataframe(export_df.tail(50), use_container_width=True, hide_index=True)
 
 st.caption("Comparison uses the same uploaded data • Local baseline is trained only on the first 80% (time split).")
