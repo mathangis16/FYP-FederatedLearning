@@ -394,7 +394,7 @@ yhat_local_series= test_df["PredictedSales_Local"].to_numpy(dtype=float)
 #tabs
 tab1, tab2, tab3= st.tabs(["Time series", "Diagnostics", "Data / Export"])
 
-#TAB 1: Time series (clean daily plot)
+#TAB 1: Time series (daily total)
 with tab1:
     with st.container(border=True):
         st.subheader("Time series (daily total)")
@@ -405,26 +405,58 @@ with tab1:
             smooth= st.checkbox("Smooth (7-day moving average)", value=True)
             show_full= st.checkbox("Show full timeline (train + test)", value=False)
 
-            #build daily aggregated dataframe
-            daily= make_daily(
-                cmp.dropna(subset=["Sales", "PredictedSales_FL"]),
-                date_col="Date",
-                actual_col="Sales",
-                fl_col="PredictedSales_FL",
-                local_col="PredictedSales_Local"
-            )
+            #train/test split is by row index, not by date
+            #local predictions exist only for the TEST rows (cmp.loc[n_train:])
 
-            #split date = first date in test window (based on original time split)
-            split_date= pd.to_datetime(date_all.iloc[n_train])
+            if show_full:
+                st.caption(
+                    "Note: Local predictions are only generated for the TEST window in this page. "
+                    "So the FULL timeline view will show Actual + Federated over the full period, "
+                    "and Local will only appear in the TEST portion."
+                )
 
-            fig= plot_compare_timeseries(
-                daily=daily,
-                split_date=split_date,
-                smooth=smooth,
-                ma_window=7,
-                show_full=show_full
-            )
-            st.pyplot(fig, clear_figure=True)
+                #full timeline daily aggregation (Local will be NaN for train days)
+                daily_full= make_daily(
+                    cmp.dropna(subset=["Sales", "PredictedSales_FL"]),
+                    date_col="Date",
+                    actual_col="Sales",
+                    fl_col="PredictedSales_FL",
+                    local_col="PredictedSales_Local",
+                )
+
+                split_date= pd.to_datetime(date_all.iloc[n_train])  #first row of test window
+                fig= plot_compare_timeseries(
+                    daily=daily_full,
+                    split_date=split_date,
+                    smooth=smooth,
+                    ma_window=7,
+                    show_full=True,
+                )
+                st.pyplot(fig, clear_figure=True)
+
+            else:
+                #test-only daily aggregation (best clean comparison of Actual vs FL vs Local)
+                cmp_test= cmp.iloc[n_train:].copy()
+
+                daily_test= make_daily(
+                    cmp_test.dropna(subset=["Sales", "PredictedSales_FL", "PredictedSales_Local"]),
+                    date_col="Date",
+                    actual_col="Sales",
+                    fl_col="PredictedSales_FL",
+                    local_col="PredictedSales_Local",
+                )
+
+                #for test-only plot, split_date just equals the first day in this dataframe
+                split_date= daily_test["Date"].min()
+
+                fig= plot_compare_timeseries(
+                    daily=daily_test,
+                    split_date=split_date,
+                    smooth=smooth,
+                    ma_window=7,
+                    show_full=False,  #test-only view
+                )
+                st.pyplot(fig, clear_figure=True)
 
 #TAB 2: Diagnostics (scatter + better error plots)
 with tab2:

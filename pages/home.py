@@ -93,7 +93,7 @@ with c2:
 with c3:
     with st.container(border=True):
         st.subheader("Model Comparison")
-        st.write("Compare centralized baseline against federated predictions & metrics.")
+        st.write("Compare local against federated predictions & metrics.")
         if st.button("Compare Models", use_container_width=True):
             #st.switch_page("pages/central_vs_federated.py")
             st.switch_page("pages/compare_local_vs_federated.py")
