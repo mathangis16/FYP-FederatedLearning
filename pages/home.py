@@ -36,7 +36,7 @@ apply_theme()
 
 sme_id= st.session_state.get("sme_id", "Unknown")
 #scaler_path = ROOT / f"scaler_{sme_id.lower()}.pkl"
-scalar_sme= sme_id[-1]
+scaler_sme= sme_id[-1]
 #scaler_path = ROOT / f"scaler_sme{scalar_sme}.pkl"
 scaler_path= ROOT / "data" / "sme" / "scaler_global.pkl"
 

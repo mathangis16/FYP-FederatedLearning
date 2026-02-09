@@ -37,7 +37,7 @@ all_cols= pd.read_csv("data/sme/feature_columns.csv")["col"].tolist()
 X_all= pd.get_dummies(features, drop_first=True).reindex(columns=all_cols, fill_value=0)
 X_all= X_all.fillna(0)
 
-#load sme1 scalar
+#load sme1 scaler
 '''
 print("Loading SME1 scaler...")
 scaler = joblib.load("scaler_sme1.pkl")
@@ -47,7 +47,7 @@ X_scaled = scaler.transform(X_all)
 input_dim = X_scaled.shape[1]
 print("Input dimension:", input_dim)'''
 
-#load global scalar 
+#load global scaler 
 import joblib
 scaler= joblib.load("data/sme/scaler_global.pkl")
 

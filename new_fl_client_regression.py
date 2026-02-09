@@ -50,7 +50,7 @@ def prepare_data(sme_file, sme_id):
     #SAVE THE SCALER SO THAT PREDICTION CAN USE THE SAME SCALE
     joblib.dump(scaler, f"scaler_sme{sme_id}.pkl")'''
     
-    #global scalar
+    #global scaler
     scaler= joblib.load("data/sme/scaler_global.pkl")
     print(f"[SME {sme_id}] Using GLOBAL scaler with n_features={scaler.mean_.shape[0]}")
 
