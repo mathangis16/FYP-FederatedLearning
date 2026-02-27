@@ -28,28 +28,25 @@ class MLPRegressor(nn.Module):
     def forward(self, x):
         return self.layers(x)
 
-#prepare SME data
+#prepare SME data (CHANGED TO ENSURE CHRONOLOGICAL SPLIT)
 def prepare_data(sme_file, sme_id):
     df= pd.read_csv(sme_file, parse_dates=["Date"])
-    features= df.drop(columns=["Date", "Sales", "sales_up"])
+    df= df.sort_values("Date").reset_index(drop=True)  #enforce chronological order
+    assert df["Date"].is_monotonic_increasing, f"[SME {sme_id}] Date not sorted!"
+
+    features = df.drop(columns=["Date", "Sales", "sales_up"])
     y= df["Sales"]
 
     all_cols= pd.read_csv("data/sme/feature_columns.csv")["col"].tolist()
     #reindex to ensure same columns across SMEs
     X= pd.get_dummies(features, drop_first=True).reindex(columns=all_cols, fill_value=0)
     X= X.fillna(0)
-    #shuffle=False to maintain chronological order
-    X_train, X_test, y_train, y_test= train_test_split(
+
+    #shuffle=False now truly means chronological split because we sorted by Date
+    X_train, X_test, y_train, y_test = train_test_split(
         X, y, shuffle=False, test_size=0.2
     )
-    '''
-    scaler = StandardScaler()
-    X_train = scaler.fit_transform(X_train)
-    X_test = scaler.transform(X_test)
 
-    #SAVE THE SCALER SO THAT PREDICTION CAN USE THE SAME SCALE
-    joblib.dump(scaler, f"scaler_sme{sme_id}.pkl")'''
-    
     #global scaler
     scaler= joblib.load("data/sme/scaler_global.pkl")
     print(f"[SME {sme_id}] Using GLOBAL scaler with n_features={scaler.mean_.shape[0]}")
@@ -132,7 +129,8 @@ class SMEClient(fl.client.NumPyClient):
             num_rounds= int(config.get("num_rounds", -1))
 
         os.makedirs("checkpoints", exist_ok=True)
-        ckpt_path= f"checkpoints/global_round_{server_round}_sme{self.sme_id}.pt"
+        #ckpt_path= f"checkpoints/global_round_{server_round}_sme{self.sme_id}.pt"
+        ckpt_path = f"checkpoints/client_eval_round_{server_round}_sme{self.sme_id}.pt"
         torch.save(self.model.state_dict(), ckpt_path)
         print(f"[SME {self.sme_id}] Saved checkpoint: {ckpt_path}")
 
