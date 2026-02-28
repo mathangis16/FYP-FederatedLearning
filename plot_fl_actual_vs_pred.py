@@ -4,9 +4,11 @@ import matplotlib.pyplot as plt
 from sklearn.metrics import mean_absolute_error
 
 #config
-PRED_FL_PATH= "results/predicted_sales_FL.csv"
+#PRED_FL_PATH= "results/predicted_sales_FL.csv"
+PRED_FL_PATH = "results/predicted_sales_FL_testonly_combined.csv"   
+STORE_SUMMARY_PATH = "results/metrics_central_vs_fl_store_summary.csv"  
 FL_RESULTS_PATH= "results/fl_results.csv"
-STORE_SUMMARY_PATH= "results/metrics_central_vs_fl_store_summary.csv"
+#STORE_SUMMARY_PATH= "results/metrics_central_vs_fl_store_summary.csv"
 
 SME_FILES= [
     "data/sme_non-iid/sme_1.csv",
@@ -83,8 +85,11 @@ def plot_fl_training_curve():
 def plot_mae_pct_change():
     df= safe_read_csv(STORE_SUMMARY_PATH)
 
-    if "Store" not in df.columns:
-        raise ValueError(f"{STORE_SUMMARY_PATH} missing 'Store' column.")
+    #store summary CSV uses the index name 'Group' (store id), not 'Store'
+    if "Store" not in df.columns and "Group" in df.columns:
+        df= df.rename(columns={"Group": "Store"})
+    elif "Store" not in df.columns:
+        raise ValueError(f"{STORE_SUMMARY_PATH} missing 'Store' or 'Group' column.")
 
     #prefer MAE_pct_change if present else compute it
     if "MAE_pct_change" in df.columns:
@@ -115,6 +120,7 @@ def plot_mae_pct_change():
     print(f"Saved: {out_path}")
 
 #actual vs FL predicted (MA7) overall + per-SME
+'''
 def plot_actual_vs_predicted_ma7():
     pred= safe_read_csv(PRED_FL_PATH, parse_dates=["Date"])
     pred_col= resolve_pred_col(pred)
@@ -194,6 +200,65 @@ def plot_actual_vs_predicted_ma7():
         plt.tight_layout()
 
         out_path= os.path.join(OUT_DIR, f"fl_actual_vs_pred_ma{MA_WINDOW}_SME{i}.png")
+        plt.savefig(out_path, dpi=200)
+        plt.close()
+        print(f"Saved: {out_path}")'''
+        
+def plot_actual_vs_predicted_ma7():
+    pred= safe_read_csv(PRED_FL_PATH, parse_dates=["Date"])
+
+    if "PredictedSales_FL" not in pred.columns:
+        raise ValueError("Expected 'PredictedSales_FL' in FL test-only predictions.")
+    if "ActualSales" not in pred.columns:
+        raise ValueError("Expected 'ActualSales' in FL test-only predictions.")
+    if "SME" not in pred.columns:
+        raise ValueError("Expected 'SME' in FL test-only predictions.")
+
+    #overall (sum across SMEs by date)
+    overall= pred.groupby("Date", as_index=False).agg(
+        ActualSales=("ActualSales", "sum"),
+        PredictedSales=("PredictedSales_FL", "sum"),
+    ).sort_values("Date")
+
+    overall["Actual_MA"]= overall["ActualSales"].rolling(MA_WINDOW, min_periods=1).mean()
+    overall["Pred_MA"]= overall["PredictedSales"].rolling(MA_WINDOW, min_periods=1).mean()
+
+    plt.figure(figsize=(12, 5))
+    plt.plot(overall["Date"], overall["Actual_MA"], label=f"Actual Total (MA{MA_WINDOW})", linewidth=2)
+    plt.plot(overall["Date"], overall["Pred_MA"], label=f"Predicted Total (MA{MA_WINDOW})", linewidth=2)
+    plt.title(f"ALL SMEs – Total Actual vs FL Predicted Sales (MA{MA_WINDOW}) [TEST ONLY]")
+    plt.xlabel("Date")
+    plt.ylabel("Total Sales")
+    plt.legend()
+    plt.grid(True)
+    plt.tight_layout()
+
+    out_path= os.path.join(OUT_DIR, f"fl_actual_vs_pred_ma{MA_WINDOW}_ALL_TESTONLY.png")
+    plt.savefig(out_path, dpi=200)
+    plt.close()
+    print(f"Saved: {out_path}")
+
+    #per SME
+    for sme_id, g in pred.groupby("SME"):
+        sme_daily= g.groupby("Date", as_index=False).agg(
+            ActualSales=("ActualSales", "sum"),
+            PredictedSales=("PredictedSales_FL", "sum"),
+        ).sort_values("Date")
+
+        sme_daily["Actual_MA"]= sme_daily["ActualSales"].rolling(MA_WINDOW, min_periods=1).mean()
+        sme_daily["Pred_MA"]= sme_daily["PredictedSales"].rolling(MA_WINDOW, min_periods=1).mean()
+
+        plt.figure(figsize=(12, 5))
+        plt.plot(sme_daily["Date"], sme_daily["Actual_MA"], label=f"Actual (MA{MA_WINDOW})", linewidth=2)
+        plt.plot(sme_daily["Date"], sme_daily["Pred_MA"], label=f"Predicted (MA{MA_WINDOW})", linewidth=2)
+        plt.title(f"SME {sme_id} – Actual vs FL Predicted Sales (MA{MA_WINDOW}) [TEST ONLY]")
+        plt.xlabel("Date")
+        plt.ylabel("Total Sales")
+        plt.legend()
+        plt.grid(True)
+        plt.tight_layout()
+
+        out_path= os.path.join(OUT_DIR, f"fl_actual_vs_pred_ma{MA_WINDOW}_SME{sme_id}_TESTONLY.png")
         plt.savefig(out_path, dpi=200)
         plt.close()
         print(f"Saved: {out_path}")
