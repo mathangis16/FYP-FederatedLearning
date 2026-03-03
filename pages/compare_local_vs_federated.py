@@ -73,6 +73,12 @@ def time_split(X: np.ndarray, y: np.ndarray, test_ratio: float = 0.2):
     split= int((1 - test_ratio) * n)
     return X[:split], X[split:], y[:split], y[split:]
 
+def set_seed(seed: int = 0):
+    import random
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+
 #plot helpers (3-model version)
 def make_daily_3(df: pd.DataFrame,
                  date_col="Date",
@@ -387,6 +393,9 @@ with st.container(border=True):
         lr= st.selectbox("Local learning rate", [1e-4, 5e-4, 1e-3, 5e-3, 1e-2], index=2)
     with c3:
         batch= st.selectbox("Batch size", [16, 32, 64, 128], index=1)
+    
+    with st.expander("Advanced"):
+        seed= st.number_input("Local training seed", min_value=0, max_value=9999, value=0, step=1)
 
     run= st.button("Train local model + compare", type="primary", use_container_width=True)
 
@@ -394,8 +403,9 @@ if not run:
     st.stop()
 
 with st.spinner("Training local model..."):
+    set_seed(int(seed))
     yhat_local_test= train_local_mlp(X_train_s, y_train, X_test_s, epochs=epochs, lr=lr, batch_size=batch)
-
+    
 #metrics on test window
 m_global= compute_metrics(y_test, yhat_global_test)
 m_local= compute_metrics(y_test, yhat_local_test)
