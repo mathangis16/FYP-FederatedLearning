@@ -114,10 +114,10 @@ def load_predictions():
     (for dashboards / comparison pages)
     """
     central= pd.read_csv(
-        RESULTS_DIR / "predicted_sales_centralized.csv", parse_dates=["Date"]
+        RESULTS_DIR / "predicted_sales_centralized_testonly_combined.csv", parse_dates=["Date"]
     )
     fl= pd.read_csv(
-        RESULTS_DIR / "predicted_sales_FL.csv", parse_dates=["Date"]
+        RESULTS_DIR / "predicted_sales_FL_testonly_combined.csv", parse_dates=["Date"]
     )
     return central, fl
 

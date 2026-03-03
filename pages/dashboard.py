@@ -105,8 +105,9 @@ def kpi_card(col, label, value):
                 unsafe_allow_html=True,
             )
 
-#header row 
-sme_id= st.session_state.get("sme_id", "Unknown")
+#header row
+raw_sme_id = st.session_state.get("sme_id", "Unknown")
+sme_id = str(raw_sme_id).strip().lower().replace(" ", "").replace("_", "")
 
 left, right= st.columns([5, 1])
 with left:
@@ -141,6 +142,13 @@ if not latest_path.exists():
 
 #state B: Run exists
 df= pd.read_csv(latest_path)
+
+#shows which model was used (Global vs Personalized)
+model_used = "—"
+if "ModelUsed" in df.columns and len(df) > 0:
+    model_used = str(df["ModelUsed"].iloc[0])
+
+st.info(f"Model used for this run: **{model_used}**")
 
 #KPI row
 metrics= compute_metrics(df)

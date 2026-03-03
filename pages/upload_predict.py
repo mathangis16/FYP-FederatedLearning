@@ -101,12 +101,13 @@ st.markdown(
 )
 
 #header row
-sme_id= st.session_state.get("sme_id", "Unknown")
+raw_sme_id = st.session_state.get("sme_id", "Unknown")
+sme_id = str(raw_sme_id).strip().lower().replace(" ", "").replace("_", "")
 left, right= st.columns([4, 1])
 with left:
     st.markdown("## Upload & Predict")
     st.markdown(
-        "<div class='subtitle-tight'>Upload a CSV and generate sales forecasts using the federated global model (no raw data leaves the SME :) )</div>",
+        "<div class='subtitle-tight'>Upload a CSV and generate sales forecasts using the federated global model or personalised federated model (no raw data leaves the SME :) )</div>",
         unsafe_allow_html=True,
     )
 with right:
@@ -118,8 +119,35 @@ with right:
 st.divider()
 
 #resolve global artifacts (shared across SMEs)
-MODEL_PATH= ROOT / "models" / "federated_best.pt"
+GLOBAL_MODEL_PATH= ROOT / "models" / "federated_best.pt"
 SCALER_PATH= ROOT / "data" / "sme" / "scaler_global.pkl"
+
+#personalized model folder (your saved best checkpoints)
+PERSONALIZED_DIR= ROOT / "models" / "personalized_best"
+
+#model selector
+model_mode= st.radio(
+    "Model mode",
+    ["Global Federated (FedAvg)", "Personalized Federated (this SME)"],
+    horizontal=True,
+)
+
+#default: global
+MODEL_PATH= GLOBAL_MODEL_PATH
+
+#if personalized is selected, try to load SME-specific checkpoint
+if model_mode == "Personalized Federated (this SME)":
+    # expects files like: sme1_personalized_best.pt, sme2_personalized_best.pt, ...
+    personal_path= PERSONALIZED_DIR / f"{sme_id}_personalized_best.pt"
+
+    if personal_path.exists():
+        MODEL_PATH= personal_path
+    else:
+        st.warning(
+            f"Personalized checkpoint not found for {sme_id}. "
+            f"Expected: {personal_path}. Falling back to global model."
+        )
+        MODEL_PATH= GLOBAL_MODEL_PATH
 
 feature_cols, feature_cols_path = load_feature_columns()
 
@@ -127,7 +155,7 @@ feature_cols, feature_cols_path = load_feature_columns()
 c1, c2, c3= st.columns(3)
 
 with c1:
-    st.markdown("<div class='status-title'> Federated Model:</div>", unsafe_allow_html=True)
+    st.markdown("<div class='status-title'> Model selected:</div>", unsafe_allow_html=True)
     if MODEL_PATH.exists():
         st.markdown(
             f"<div class='status-value'>✅ {nice_file_info(MODEL_PATH)}</div>",
@@ -210,7 +238,7 @@ if show_preview:
 #validate artifacts
 missing= []
 if not MODEL_PATH.exists():
-    missing.append(f"Federated Model not found: {MODEL_PATH}")
+    missing.append(f"Model not found: {MODEL_PATH}")
 if not SCALER_PATH.exists():
     missing.append(f"Global Scaler not found: {SCALER_PATH}")
 if not feature_cols:
@@ -272,6 +300,7 @@ with st.container(border=True):
     #attach predictions to output
     out= df.copy()
     out["PredictedSales_FL"]= preds
+    out["ModelUsed"]= "Personalized" if model_mode == "Personalized Federated (this SME)" and MODEL_PATH != GLOBAL_MODEL_PATH else "Global"
     
     #save latest run for dashboard
     RESULTS_DIR= ROOT / "results"
@@ -282,7 +311,7 @@ with st.container(border=True):
 
     #also save a slim file
     slim_path= RESULTS_DIR / f"latest_predictions_slim_{sme_id}.csv"
-    cols= [c for c in ["Date", "Store", "Sales", "PredictedSales_FL"] if c in out.columns]
+    cols= [c for c in ["Date", "Store", "Sales", "PredictedSales_FL", "ModelUsed"] if c in out.columns]
     out[cols].to_csv(slim_path, index=False)
 
     #display + download
