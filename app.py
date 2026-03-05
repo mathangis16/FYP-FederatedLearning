@@ -21,8 +21,31 @@ def show_login():
 
         /* Main container */
         .block-container {
-            max-width: 900px;
-            padding-top: 5vh;
+            max-width: 980px;
+            padding-top: 3.2vh;
+            padding-bottom: 1vh;
+        }
+        
+        h3{
+            margin-top: 0.4rem !important;
+            margin-bottom: 0.5rem !important;
+            font-size: 26px !important;
+            line-height: 1.1 !important;
+            white-space: nowrap;       /* prevents "Privacy & Security" wrapping */
+        }
+        
+        ul{
+            margin-top: 0.2rem !important;
+            margin-bottom: 0.2rem !important;
+        }
+        li{
+            margin-bottom: 0.25rem !important;
+            line-height: 1.35 !important;
+        }
+
+        /* Reduce spacing between elements inside form */
+        [data-testid="stForm"]{
+            padding: 22px 26px !important;   /* slightly smaller */
         }
 
         /* Header typography */
@@ -73,7 +96,9 @@ def show_login():
             border-radius: 10px;
             font-size: 16px;
             font-weight: 600;
+            background: #2563EB !important;
         }
+        
         </style>
         """,
         unsafe_allow_html=True
@@ -82,11 +107,11 @@ def show_login():
     #header
     st.markdown("<div class='login-title'>Federated Sales Forecasting</div>", unsafe_allow_html=True)
     st.markdown(
-        "<div class='login-subtitle'>Privacy-preserving forecasting system using a federated learning global model.</div>",
+        "<div class='login-subtitle'>Privacy-preserving forecasting for SMEs - no raw data leaves your device!</div>",
         unsafe_allow_html=True
     )
     st.markdown(
-        "<div class='login-value'>Forecast sales accurately without sharing raw SME data!</div>",
+        "<div class='login-value'>Upload data • Predict • Compare with local model</div>",
         unsafe_allow_html=True
     )
 
@@ -119,24 +144,24 @@ def show_login():
     st.markdown("<div style='height: 14px;'></div>", unsafe_allow_html=True)
 
     #supporting info row
-    col1, col2, col3= st.columns(3)
+    col1, col2, col3= st.columns(3, gap="large")
 
     with col1:
-        st.markdown("### How it works")
+        st.markdown("### Privacy & Security")
         st.markdown(
             """
-            - Global federated model  
-            - Local SME data only  
-            - Instant inference  
+            - On-device preprocessing (no raw rows stored)  
+            - Only aggregated updates (FedAvg simulation) 
+            - Isolated SME workspaces 
             """
         )
     with col2:
-        st.markdown("### Who is it for?")
+        st.markdown("### Data Requirements")
         st.markdown(
             """
-            - SMEs  
-            - Sensitive sales data  
-            - Privacy-critical settings  
+            - Upload: CSV (daily sales)  
+            - Minimum 6–8 weeks history recommended
+            - Missing dates handled automatically  
             """
         )
     with col3:
@@ -144,7 +169,8 @@ def show_login():
         st.markdown(
             """
             🟢 Model loaded  
-            🟢 Inference ready  
+            🟢 Inference service ready  
+            🟢 Metrics + insights enabled 
             """
         )
 
