@@ -109,7 +109,7 @@ left, right= st.columns([4, 1])
 with left:
     st.markdown("## Upload & Predict")
     st.markdown(
-        "<div class='subtitle-tight'>Upload a CSV and generate sales forecasts using the federated global model or personalised federated model (no raw data leaves the SME :) )</div>",
+        "<div class='subtitle-tight'>Upload a CSV and generate sales forecasts using the federated global model or personalised federated model </div>",
         unsafe_allow_html=True,
     )
 with right:
@@ -133,6 +133,15 @@ model_mode= st.radio(
     ["Global Federated (FedAvg)", "Personalized Federated (this SME)"],
     horizontal=True,
 )
+
+with st.expander("Global vs Personalized - What's the difference?"):
+    st.markdown("""
+**Global Federated (FedAvg)**  
+Uses the global model trained across SMEs via federated averaging. Recommended for most users.
+
+**Personalized Federated (this SME)**  
+Starts from the global model and is fine-tuned on this SME’s local data. Useful when your SME has distinct sales patterns.
+""")
 
 #default: global
 MODEL_PATH= GLOBAL_MODEL_PATH
@@ -209,10 +218,10 @@ st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
 
 #upload box
 with st.container(border=True):
-    st.subheader("Upload your SME CSV")
+    st.subheader("Upload Sales Data")
 
     up= st.file_uploader(
-        "Upload CSV",
+        "Upload CSV: ",
         type=["csv"],
         accept_multiple_files=False,
         help="Your CSV should contain the same columns used during training (Date optional for plotting).",
@@ -344,7 +353,7 @@ with st.container(border=True):
         use_container_width=True,
     )
     st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
-
+    
     c1, c2= st.columns(2)
     with c1:
         st.page_link("pages/dashboard.py", label="Go to Dashboard", use_container_width=True)
