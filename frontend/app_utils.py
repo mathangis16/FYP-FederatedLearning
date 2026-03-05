@@ -3,6 +3,7 @@ import pandas as pd
 import torch
 import torch.nn as nn
 import joblib
+from datetime import datetime
 
 #paths
 DATA_DIR= Path("data")
@@ -138,3 +139,22 @@ def load_fl_training_results():
     if not path.exists():
         return pd.DataFrame()
     return pd.read_csv(path)
+
+RUN_COLUMNS= ["timestamp", "sme_id", "filename", "rows", "status", "output"]
+
+def log_run(run_log_path: Path, sme_id: str, filename: str, rows: int, status: str, output: str = ""):
+    row= {
+        "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "sme_id": sme_id,
+        "filename": filename,
+        "rows": int(rows),
+        "status": status,
+        "output": output,
+    }
+
+    #create file with header if missing
+    if not run_log_path.exists():
+        pd.DataFrame(columns=RUN_COLUMNS).to_csv(run_log_path, index=False)
+
+    #append one row
+    pd.DataFrame([row]).to_csv(run_log_path, mode="a", header=False, index=False)

@@ -7,6 +7,7 @@ import torch
 import torch.nn as nn
 import joblib
 from frontend.auth import require_login, logout, login_sidebar 
+from frontend.app_utils import log_run
 
 #page setup
 st.set_page_config(page_title="Upload & Predict", layout="wide")
@@ -17,6 +18,7 @@ login_sidebar(show_session=True, show_logout=False)
 ROOT= Path(__file__).resolve().parents[1]
 RESULTS_DIR= ROOT / "results"
 DATA_DIR= ROOT / "data"
+RUN_LOG = ROOT / "app_runs.csv"
 
 FEATURES_CANDIDATES= [
     DATA_DIR / "sme" / "feature_columns.csv",
@@ -268,11 +270,15 @@ with st.container(border=True):
         try:
             scaler= joblib.load(SCALER_PATH)
         except Exception as e:
+            log_run(RUN_LOG, sme_id=sme_id, filename=up.name, rows=len(df), status="failed",
+                    output=f"scaler_load: {str(e)[:120]}")
             st.error(f"Failed to load scaler: {e}")
             st.stop()
         
         #sanity check: feature mismatch
         if hasattr(scaler, "mean_") and X.shape[1] != scaler.mean_.shape[0]:
+            log_run(RUN_LOG, sme_id=sme_id, filename=up.name, rows=len(df), status="failed",
+                    output=f"feature_mismatch: X={X.shape[1]} scaler={scaler.mean_.shape[0]}")
             st.error(
                 f"Feature mismatch detected:\n"
                 f"- Input data has {X.shape[1]} features\n"
@@ -286,6 +292,8 @@ with st.container(border=True):
         try:
             X_scaled= scaler.transform(X)
         except Exception as e:
+            log_run(RUN_LOG, sme_id=sme_id, filename=up.name, rows=len(df), status="failed",
+                    output=f"scaler_transform: {str(e)[:120]}")
             st.error(
                 "Scaler transform failed (likely schema mismatch). "
                 f"Error: {e}"
@@ -296,6 +304,15 @@ with st.container(border=True):
         preds= predict_with_pytorch(X_scaled, MODEL_PATH, input_dim=X.shape[1])
 
     st.success("Done! Forecasts generated.")
+    
+    log_run(
+        RUN_LOG,
+        sme_id=sme_id,
+        filename=up.name,
+        rows=len(df),
+        status="success",
+        output="forecast_generated"
+    )
 
     #attach predictions to output
     out= df.copy()

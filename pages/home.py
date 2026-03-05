@@ -49,7 +49,7 @@ left, right= st.columns([4, 1])
 with left:
     st.markdown(f"## Welcome back! **{sme_id}**")
     st.markdown(
-        "<div class='subtitle-tight'>Upload your sales data to generate forecasts using the federated global model!</div>",
+        "<div class='subtitle-tight'>Upload your sales data to generate forecasts using the federated model!</div>",
         unsafe_allow_html=True
     )
 
@@ -79,7 +79,7 @@ c1, c2, c3= st.columns(3)
 with c1:
     with st.container(border=True):
         st.subheader("Upload & Predict")
-        st.write("Upload a CSV and generate forecasts using the federated global model.")
+        st.write("Upload a CSV and generate forecasts using the federated model.")
         if st.button("Upload", use_container_width=True):
             st.switch_page("pages/upload_predict.py")
 
@@ -109,8 +109,8 @@ with r1:
         st.markdown(
             """
             **File type:** CSV  
-            **Recommended columns:** `Date`, `Store`, plus the same feature schema used during training  
-            **Tip:** Use the SME template you already generated (`sme_*.csv`) to avoid schema mismatch.
+            **Required columns:** `Date`, `Store`         
+            **Tip:** Use the provided SME template file (`sme_*.csv`) to avoid column mismatches
             """
         )
         sample_path= DATA_DIR / "sme_non-iid" / "sme_1.csv"
