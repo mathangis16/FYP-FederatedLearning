@@ -70,52 +70,51 @@ def compute_metrics(df: pd.DataFrame) -> dict:
     """
     metrics = {"rows": len(df)}
 
-    # prediction stats
+    #prediction stats
     if "PredictedSales_FL" in df.columns:
-        pred = pd.to_numeric(df["PredictedSales_FL"], errors="coerce")
-        metrics["pred_mean"] = float(pred.mean())
-        metrics["pred_median"] = float(pred.median())
+        pred= pd.to_numeric(df["PredictedSales_FL"], errors="coerce")
+        metrics["pred_mean"]= float(pred.mean())
+        metrics["pred_median"]= float(pred.median())
 
-    # actual vs pred metrics
+    #actual vs pred metrics
     if "Sales" in df.columns and "PredictedSales_FL" in df.columns:
-        y = pd.to_numeric(df["Sales"], errors="coerce")
-        yhat = pd.to_numeric(df["PredictedSales_FL"], errors="coerce")
+        y= pd.to_numeric(df["Sales"], errors="coerce")
+        yhat= pd.to_numeric(df["PredictedSales_FL"], errors="coerce")
 
-        mask = y.notna() & yhat.notna()
-        y, yhat = y[mask], yhat[mask]
+        mask= y.notna() & yhat.notna()
+        y, yhat= y[mask], yhat[mask]
 
         if len(y) > 0:
-            err = y - yhat
+            err= y - yhat
             abs_err = err.abs()
 
-            # core metrics
-            metrics["mae"] = float(abs_err.mean())
-            metrics["rmse"] = float(np.sqrt((err ** 2).mean()))
+            #core metrics
+            metrics["mae"]= float(abs_err.mean())
+            metrics["rmse"]= float(np.sqrt((err ** 2).mean()))
 
-            ss_res = float(((y - yhat) ** 2).sum())
-            ss_tot = float(((y - y.mean()) ** 2).sum())
-            metrics["r2"] = float(1 - ss_res / ss_tot) if ss_tot != 0 else float("nan")
+            ss_res= float(((y - yhat) ** 2).sum())
+            ss_tot= float(((y - y.mean()) ** 2).sum())
+            metrics["r2"]= float(1 - ss_res / ss_tot) if ss_tot != 0 else float("nan")
 
-            # SME-friendly metrics
-            metrics["median_ae"] = float(abs_err.median())
+            #SME-friendly metrics
+            metrics["median_ae"]= float(abs_err.median())
 
-            eps = 1e-9
-            ape = (abs_err / (y.abs() + eps)) * 100.0  # absolute % error
-            metrics["mdape"] = float(ape.median())
+            eps= 1e-9
+            ape= (abs_err / (y.abs() + eps)) * 100.0  #absolute % error
+            metrics["mdape"]= float(ape.median())
 
-            # % within tolerance
-            metrics["pct_within_10pct"] = float((ape <= 10).mean() * 100.0)
-            metrics["pct_within_20pct"] = float((ape <= 20).mean() * 100.0)
+            #% within tolerance
+            metrics["pct_within_10pct"]= float((ape <= 10).mean() * 100.0)
+            metrics["pct_within_20pct"]= float((ape <= 20).mean() * 100.0)
 
         else:
-            metrics["mae"] = metrics["rmse"] = metrics["r2"] = float("nan")
-            metrics["median_ae"] = metrics["mdape"] = float("nan")
-            metrics["pct_within_10pct"] = metrics["pct_within_20pct"] = float("nan")
+            metrics["mae"]= metrics["rmse"]= metrics["r2"]= float("nan")
+            metrics["median_ae"]= metrics["mdape"]= float("nan")
+            metrics["pct_within_10pct"]= metrics["pct_within_20pct"]= float("nan")
 
-    # store info
+    #store info
     if "Store" in df.columns:
-        metrics["stores"] = int(pd.to_numeric(df["Store"], errors="coerce").nunique())
-
+        metrics["stores"]= int(pd.to_numeric(df["Store"], errors="coerce").nunique())
     return metrics
 
 def kpi_card(col, label, value):
@@ -134,14 +133,13 @@ def kpi_card(col, label, value):
 def classify_performance(mae: float, r2: float, mdape: float | None = None) -> str:
     """
     Simple buckets; MdAPE helps translate quality for non-technical users.
-    Tune thresholds if you want.
     """
     if not np.isfinite(mae) or not np.isfinite(r2):
         return "Unknown"
     if r2 < 0:
         return "Unreliable"
 
-    # If MdAPE is available, use it as the primary "business" signal
+    #if MdAPE is available, use it as the primary "business" signal
     if mdape is not None and np.isfinite(mdape):
         if r2 >= 0.90 and mdape <= 15:
             return "Strong"
@@ -149,7 +147,7 @@ def classify_performance(mae: float, r2: float, mdape: float | None = None) -> s
             return "Moderate"
         return "Weak"
 
-    # fallback if MdAPE missing
+    #fallback if MdAPE missing
     if r2 >= 0.90:
         return "Strong"
     if r2 >= 0.75:
@@ -166,33 +164,33 @@ def generate_auto_insights(df: pd.DataFrame, metrics: dict) -> dict:
       - recommendation (str)
       - caveats (list[str])
 
-    Uses ONLY facts available in df + metrics. No guessing.
+    Uses only facts available in df + metrics. No guessing.
     """
-    # model used (from Upload & Predict)
-    model_used = "—"
+    #model used (from Upload & Predict)
+    model_used= "—"
     if "ModelUsed" in df.columns and len(df) > 0:
-        model_used = str(df["ModelUsed"].iloc[0])
+        model_used= str(df["ModelUsed"].iloc[0])
 
-    mae = metrics.get("mae", float("nan"))
-    rmse = metrics.get("rmse", float("nan"))
-    r2 = metrics.get("r2", float("nan"))
-    median_ae = metrics.get("median_ae", float("nan"))
-    mdape = metrics.get("mdape", float("nan"))
-    pct10 = metrics.get("pct_within_10pct", float("nan"))
-    pct20 = metrics.get("pct_within_20pct", float("nan"))
-    n_rows = metrics.get("rows", len(df))
+    mae= metrics.get("mae", float("nan"))
+    rmse= metrics.get("rmse", float("nan"))
+    r2= metrics.get("r2", float("nan"))
+    median_ae= metrics.get("median_ae", float("nan"))
+    mdape= metrics.get("mdape", float("nan"))
+    pct10= metrics.get("pct_within_10pct", float("nan"))
+    pct20= metrics.get("pct_within_20pct", float("nan"))
+    n_rows= metrics.get("rows", len(df))
 
-    # date range (if available)
-    date_min = date_max = None
+    #date range (if available)
+    date_min= date_max = None
     if "Date" in df.columns:
-        dates = pd.to_datetime(df["Date"], errors="coerce")
+        dates= pd.to_datetime(df["Date"], errors="coerce")
         if dates.notna().any():
-            date_min = dates.min().date()
-            date_max = dates.max().date()
+            date_min= dates.min().date()
+            date_max= dates.max().date()
 
-    perf = classify_performance(mae, r2, mdape)
+    perf= classify_performance(mae, r2, mdape)
 
-    bullets = []
+    bullets= []
     bullets.append(f"Model used: **{model_used}**")
     if date_min and date_max:
         bullets.append(f"Date coverage: **{date_min} → {date_max}**")
@@ -202,7 +200,7 @@ def generate_auto_insights(df: pd.DataFrame, metrics: dict) -> dict:
     else:
         bullets.append("Accuracy metrics unavailable (missing Sales or invalid values).")
 
-    # SME-friendly bullets
+    #SME-friendly bullets
     if np.isfinite(median_ae):
         bullets.append(f"Typical error (median): **{median_ae:,.2f} sales units**")
     if np.isfinite(mdape):
@@ -212,8 +210,8 @@ def generate_auto_insights(df: pd.DataFrame, metrics: dict) -> dict:
 
     bullets.append(f"Performance rating: **{perf}**")
 
-    # What it means (plain English)
-    what_it_means = []
+    #what it means
+    what_it_means= []
     if perf == "Strong":
         what_it_means.append("Your forecasts track sales patterns well on this evaluation window.")
         if np.isfinite(mdape):
@@ -231,8 +229,8 @@ def generate_auto_insights(df: pd.DataFrame, metrics: dict) -> dict:
     else:
         what_it_means.append("Upload a file with valid Sales values to compute accuracy and interpret results.")
 
-    # How to use (actions SME owners understand)
-    how_to_use = []
+    #how to use (actions SME owners understand)
+    how_to_use= []
     if perf in ["Strong", "Moderate"]:
         how_to_use.append("Use forecasts to support **inventory and staffing planning**, especially for weekly patterns.")
         how_to_use.append("Treat forecasts as **decision support**, not a guarantee (unexpected events can cause misses).")
@@ -242,48 +240,48 @@ def generate_auto_insights(df: pd.DataFrame, metrics: dict) -> dict:
         how_to_use.append("Ensure your uploaded file contains the correct feature columns and valid dates.")
         how_to_use.append("If accuracy remains weak, you may need more recent data or model re-training.")
 
-    # Recommendation
+    #recommendation
     if perf == "Unreliable":
-        recommendation = (
-            "Recommendation: switch to the **Personalized** model (if available) and verify data quality "
+        recommendation= (
+            "Switch to the **Personalized** model (if available) and verify data quality "
             "(valid Sales + Date)."
         )
     elif perf == "Weak":
-        recommendation = (
-            "Recommendation: use **Personalized** mode for better SME-specific performance, and monitor metrics."
+        recommendation= (
+            "Use **Personalized** mode for better SME-specific performance, and monitor metrics."
         )
     elif perf == "Moderate":
-        recommendation = (
-            "Recommendation: this model is reasonable. If you’re an outlier SME, try **Personalized** for extra gains."
+        recommendation= (
+            "This model is reasonable. If you’re an outlier SME, try **Personalized** for extra gains."
         )
     elif perf == "Strong":
-        recommendation = (
-            "Recommendation: continue using this model for forecasting and monitor performance periodically."
+        recommendation= (
+            "Continue using this model for forecasting and monitor performance periodically."
         )
     else:
-        recommendation = "Recommendation: upload a file with Sales values to enable evaluation."
+        recommendation= "Upload a file with Sales values to enable evaluation."
 
-    # Notes / checks (data quality + chart quality)
-    caveats = []
+    #notes / checks (data quality + chart quality)
+    caveats= []
 
-    # Sales checks
+    #sales checks
     if "Sales" in df.columns:
-        sales = pd.to_numeric(df["Sales"], errors="coerce")
+        sales= pd.to_numeric(df["Sales"], errors="coerce")
         if sales.isna().mean() > 0.05:
             caveats.append("More than 5% of Sales values are missing/invalid; metrics may be less reliable.")
         if (sales < 0).any():
             caveats.append("Detected negative Sales values; check input data quality.")
 
-    # Date checks
+    #date checks
     if "Date" in df.columns:
-        dates = pd.to_datetime(df["Date"], errors="coerce")
+        dates= pd.to_datetime(df["Date"], errors="coerce")
         if dates.isna().mean() > 0.05:
             caveats.append("Some Date values could not be parsed; charts may drop rows.")
         d2 = dates.dropna()
         if len(d2) > 0 and not d2.is_monotonic_increasing:
             caveats.append("Your file is not sorted by Date. Consider sorting for cleaner time-series charts.")
     
-    metric_help = []
+    metric_help= []
     if np.isfinite(mae):
         metric_help.append(f"**MAE**: average mistake size ≈ **{mae:,.0f} sales units** per day/row.")
     if np.isfinite(rmse):
@@ -296,14 +294,14 @@ def generate_auto_insights(df: pd.DataFrame, metrics: dict) -> dict:
         "bullets": bullets,
         "what_it_means": what_it_means,
         "how_to_use": how_to_use,
-        "metric_help": metric_help,   # <-- NEW LINE
+        "metric_help": metric_help,   
         "recommendation": recommendation,
         "caveats": caveats,
     }
 
 #header row
-raw_sme_id = st.session_state.get("sme_id", "Unknown")
-sme_id = str(raw_sme_id).strip().lower().replace(" ", "").replace("_", "")
+raw_sme_id= st.session_state.get("sme_id", "Unknown")
+sme_id= str(raw_sme_id).strip().lower().replace(" ", "").replace("_", "")
 
 left, right= st.columns([5, 1])
 with left:
@@ -371,23 +369,23 @@ with st.container(border=True):
     for b in insights["bullets"]:
         st.markdown(f"- {b}")
 
-    st.markdown("### What this means")
+    st.markdown("#### What this means:")
     for w in insights["what_it_means"]:
         st.markdown(f"- {w}")
     
-    st.markdown("### What these metrics mean")
+    st.markdown("#### What these metrics mean:")
     for line in insights.get("metric_help", []):
         st.markdown(f"- {line}")
 
-    st.markdown("### How you can use this")
+    st.markdown("#### How you can use this:")
     for h in insights["how_to_use"]:
         st.markdown(f"- {h}")
 
-    st.markdown("### Recommendation")
+    st.markdown("#### Recommendation:")
     st.write(insights["recommendation"])
 
     if insights["caveats"]:
-        st.markdown("### Notes / checks")
+        st.markdown("#### Notes / checks:")
         for c in insights["caveats"]:
             st.markdown(f"- {c}")
 
