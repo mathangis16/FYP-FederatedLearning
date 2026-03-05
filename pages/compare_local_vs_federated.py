@@ -184,7 +184,7 @@ def plot_compare_timeseries_3(daily: pd.DataFrame,
     ax.set_ylabel("Sales (daily total)")
     title= "Actual vs Global vs Personalized vs Local"
     title+= " (MA7)" if smooth else " (raw daily)"
-    title+= " — FULL" if show_full else " — TEST window"
+    title+= " - FULL" if show_full else " - test window"
     ax.set_title(title)
     ax.legend()
     return fig
@@ -319,9 +319,9 @@ sme_id= str(raw_sme_id).strip().lower().replace(" ", "").replace("_", "")  # SME
 
 left, right= st.columns([5, 1])
 with left:
-    st.markdown("## Local vs Global vs Personalized (on uploaded data)")
+    st.markdown("## Local vs Global vs Personalized")
     st.markdown(
-        "<div class='subtitle-tight'>This page compares 3 deployed inference modes on the SAME test window: Global FedAvg vs Personalized (this SME) vs a Local baseline trained on the file.</div>",
+        "<div class='subtitle-tight'>This page compares 3 deployed inference modes on the same test window: Global FedAvg vs Personalized (this SME) vs a Local baseline trained on the file.</div>",
         unsafe_allow_html=True,
     )
 with right:
@@ -361,7 +361,7 @@ if missing:
 
 #ensure artifacts exist
 with st.container(border=True):
-    st.subheader("Artifacts status")
+    #st.subheader("Artifacts status")
     c1, c2, c3= st.columns(3)
     with c1:
         st.write("Feature schema:", "✅" if FEATURE_COLS_PATH.exists() else "❌")
